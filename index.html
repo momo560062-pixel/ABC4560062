@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a080f">
+<link rel="icon" href="data:,">
+<title>天棠(1.75c)</title>
+<link rel="stylesheet" href="lw_css.css">
+</head>
+<body>
+<div id="sa-root">
+      <canvas id="gameCanvas"></canvas>
+
+      <div id="hudLayer">
+        <!-- TOP-LEFT: LINEAGE W HERO FRAME -->
+        <div id="hudTopLeft">
+          <div class="hud-portrait-wrap">
+            <img id="hudPortraitImg" alt="Hero">
+            <div id="hudLvBadge">Lv.1</div>
+          </div>
+          <div class="hud-bars-col">
+            <div class="hud-name-row">
+              <span id="hudClassName">騎士</span>
+              <span id="hudMorphTag">【一般】見習冒險者</span>
+              <span id="hudPeerlessBadge" class="hud-peerless-badge">✦ 舉世無雙 ✦</span>
+            </div>
+            <div class="hud-bar hp-bar">
+              <div id="hudHpFill" class="hud-bar-fill"></div>
+              <span id="hudHpVal" class="hud-bar-txt">240 / 240</span>
+            </div>
+            <div class="hud-bar mp-bar">
+              <div id="hudMpFill" class="hud-bar-fill"></div>
+              <span id="hudMpVal" class="hud-bar-txt">100 / 100</span>
+            </div>
+            <div class="hud-meta-row">
+              <span id="hudAcText" class="meta-ac">AC -18</span>
+              <span id="hudGoldText" class="meta-gold">🪙 600</span>
+              <span id="hudTicketText" class="meta-ticket">🎫 5</span>
+              <span id="hudAlignText" class="meta-align">中立 0</span>
+            </div>
+            <button id="hudRebirthBtn" class="hud-rebirth-btn tier-1" type="button">🌟 1轉覺醒</button>
+          </div>
+        </div>
+
+        <!-- v18: CASTLE LORD ESCORT GUARDS & RENTAL COUNTDOWN PILLS -->
+        <div id="v18StatusStrip">
+          <div id="guardBar" class="guard-bar"></div>
+          <div id="rentalTimerPill" class="rental-timer-pill"></div>
+        </div>
+        <div id="roastBanner" class="roast-banner">
+          <div id="roastText" class="roast-text">💸 沒錢我收走嚕！小朋友不要偷爸爸的錢 😝</div>
+          <button id="btnRoastReup" class="roast-reup-btn" type="button">💰 立即再模擬儲值續租</button>
+          <button id="btnRoastClose" class="roast-close-btn" type="button">✕</button>
+        </div>
+
+        <!-- TOP-CENTER: WORLD MARQUEE, BOSS BAR & TOAST -->
+        <div id="hudTopCenter">
+          <div id="worldMarquee"></div>
+          <div id="siegeBarWrap">
+            <div class="siege-head"><span id="siegeDefenseTimer" class="siege-def-timer">⏱ 守城倒數 05:00</span><span id="siegePhaseText">🏰 妖堡攻城戰 • 階段 1/3：攻破妖堡大城門</span><span id="siegeObjHpText"></span></div>
+            <div class="siege-hp-bg"><div id="siegeHpFill"></div></div>
+          </div>
+          <div id="bossBarWrap">
+            <div id="bossName">☠ 領主</div>
+            <div class="boss-hp-bg"><div id="bossHpFill"></div></div>
+          </div>
+          <div id="targetBarWrap">
+            <div id="targetName">🎯 鎖定目標</div>
+            <div class="target-hp-bg"><div id="targetHpFill"></div></div>
+          </div>
+          <div id="toastBanner"></div>
+        </div>
+
+        <!-- TOP-RIGHT: MINIMAP & FEATURE BUTTONS -->
+        <div id="hudTopRight">
+          <div id="minimapWrap">
+            <canvas id="minimapCanvas" width="138" height="102"></canvas>
+            <div id="floorLabel">第 1 層 • 說話之島地監</div>
+          </div>
+          <div id="questTracker" title="點擊領取獎勵或前往目標"><div class="qt-head"><span id="qtStep">【主線 1/4】</span><span id="qtProg">0/3</span></div><div id="qtDesc" class="qt-body">擊殺 3 隻怪物</div><div id="qtRew" class="qt-rew">獎勵：🎫 抽獎券 ×3</div></div>
+          <div id="topBtnRow">
+            <button id="btnOpenInv" class="top-btn" title="背包 (I)">🎒 背包</button>
+            <button id="btnOpenEnchant" class="top-btn gold-btn" title="衝裝 (U)">⚒️ 衝裝</button>
+            <button id="btnOpenMorph" class="top-btn purple-btn" title="變身 (M)">🎭 變身</button>
+            <button id="btnOpenGacha" class="top-btn epic-btn" title="商城抽獎 (G)">💎 商城</button>
+            <button id="btnOpenShop" class="top-btn" title="商店">🏪 商店</button>
+            <button id="btnOpenPortal" class="top-btn portal-btn" type="button" title="世界傳送與攻城戰">🗺️ 傳送</button>
+            <button id="btnEnterSiege" class="top-btn siege-btn" type="button" title="立即參加妖堡攻城戰">🏰 攻城</button>
+            <button id="topPkBtn" class="top-btn top-pk-btn" type="button" title="PK 強制攻擊開關 (P)">🛡️ 和平</button>
+            <button id="btnCyclePkPlayer" class="top-btn top-cycle-btn" type="button" title="切換鎖定下一位玩家">🎯 切玩家</button>
+            <button id="btnToggleBgm" class="top-btn icon-only active" title="配樂 BGM">🎵</button>
+            <button id="btnToggleSound" class="top-btn icon-only active" title="音效 SFX">🔊</button>
+            <button id="btnToggleTouch" class="top-btn icon-only" title="觸控搖桿">🎮</button>
+            <button id="btnBackTitle" class="top-btn icon-only" title="主畫面">🏠</button>
+          </div>
+        </div>
+
+        <!-- CONTEXT PROMPT -->
+        <button id="templeNextBtn" type="button" style="display:none">⬆️ 前往下一樓</button>
+    <button id="contextPrompt" type="button"></button>
+
+        <!-- v14.3: LINEAGE WORLD / TRADE CHAT BOX (above joystick) -->
+        <div id="lwChatBox" class="lw-chat-box">
+          <div class="lw-chat-head">
+            <button id="lwChatTab_all" class="lw-chat-tab active" type="button">全部</button>
+            <button id="lwChatTab_world" class="lw-chat-tab" type="button">公頻</button>
+            <button id="lwChatTab_trade" class="lw-chat-tab" type="button">交易</button>
+            <button id="lwChatCollapse" class="lw-chat-collapse" type="button">收合</button>
+          </div>
+          <div id="lwChatList" class="lw-chat-list"></div>
+        </div>
+
+        <!-- TOUCH JOYSTICK & COMBAT CLUSTER -->
+        <div id="touchLayer">
+          <div id="joyZone"><div id="joyKnob"></div></div>
+          <div id="touchCombat">
+            <button id="touchCyclePkBtn" class="touch-pk-btn touch-cycle-btn" type="button" title="切換鎖定下一位玩家">🎯<br>切玩家</button>
+            <button id="touchPkBtn" class="touch-pk-btn" type="button" title="PK 強制攻擊開關 (P)">🛡️<br>和平</button>
+            <button id="touchLootBtn" class="touch-sub-btn" type="button">✨ 拾取</button>
+            <button id="touchDodgeBtn" class="touch-sub-btn" type="button">💨 閃避</button>
+            <button id="touchAtkBtn" class="touch-atk-btn" type="button">⚔️<br>攻擊</button>
+          </div>
+        </div>
+
+        <!-- v14: MAGE-ONLY CLASSIC LINEAGE SUMMON BAR -->
+        <div id="mageSummonBar" class="mage-summon-bar">
+          <div class="sum-row">
+            <button id="sumPickOgre" class="sum-pill active" type="button" title="肥肥（重坦嘲諷）">🐻 肥肥</button>
+            <button id="sumPickPanther" class="sum-pill" type="button" title="黑豹（極速暴擊）">🐆 黑豹</button>
+            <button id="sumPickFire" class="sum-pill" type="button" title="烈炎獸（火焰爆裂）">🔥 烈炎獸</button>
+            <button id="btnCastSummon" class="sum-cast-btn" type="button" title="施放召喚術 (F)">🔮 召喚術 <span id="sumCountBadge">0/2</span></button>
+          </div>
+          <div class="sum-row sum-row-ring">
+            <span class="sum-ring-lbl">💍召戒</span>
+            <button id="sumPickCyclops" class="sum-pill ring-pill locked" type="button" title="獨眼巨人（需裝備召喚控制戒指）">👁️ 獨眼巨人 <span class="sum-lock-tag">🔒需召戒</span></button>
+            <button id="sumPickGazeEye" class="sum-pill ring-pill locked" type="button" title="幻象眼球（需裝備召喚控制戒指）">🔮 幻象眼球 <span class="sum-lock-tag">🔒需召戒</span></button>
+            <button id="sumPickDk" class="sum-pill ring-pill locked" type="button" title="死亡騎士・暗黑色光芒（需裝備召喚控制戒指）">💀 死亡騎士 <span class="sum-lock-tag">🔒需召戒</span></button>
+          </div>
+        </div>
+
+        <!-- BOTTOM: LINEAGE W DARK-GOLD HOTBAR -->
+        <div id="lwHotbar">
+          <button id="hbPotBtn" class="hb-slot" type="button" title="紅水 (Q)">
+            <span class="hb-key">Q</span><span class="hb-ico">🧪</span>
+            <span class="hb-lbl">紅水</span><span id="hbPotCount" class="hb-cnt">12</span>
+          </button>
+          <button id="hbGreenBtn" class="hb-slot" type="button" title="加速綠水 (R)">
+            <span class="hb-key">R</span><span class="hb-ico">💚</span>
+            <span class="hb-lbl">綠水</span><span id="hbGreenCount" class="hb-cnt">5</span>
+          </button>
+          <button id="hbBraveBtn" class="hb-slot" type="button" title="勇氣藥水 (T)">
+            <span class="hb-key">T</span><span class="hb-ico">🔥</span>
+            <span class="hb-lbl">勇水</span><span id="hbBraveCount" class="hb-cnt">3</span>
+          </button>
+          <button id="hbReturnBtn" class="hb-slot" type="button" title="回城卷軸">
+            <span class="hb-ico">🌀</span>
+            <span class="hb-lbl">回城</span><span id="hbReturnCount" class="hb-cnt">3</span>
+          </button>
+          <button id="hbTeleportBtn" class="hb-slot tp-slot" type="button" title="瞬間移動卷軸 (Y / E)">
+            <span class="hb-key">Y</span><span class="hb-ico">⚡</span>
+            <span class="hb-lbl">瞬卷</span><span id="hbTeleportCount" class="hb-cnt">50</span>
+          </button>
+          <div class="hb-sep"></div>
+          <button id="hbSkBtn0" class="hb-slot sk-slot" type="button" title="技能 1">
+            <span class="hb-key">1</span><span id="hbSkIcon0" class="hb-ico">⚡</span>
+            <span id="hbSkName0" class="hb-lbl">技能1</span><span id="hbSkCd0" class="hb-cd"></span>
+          </button>
+          <button id="hbSkBtn1" class="hb-slot sk-slot" type="button" title="技能 2">
+            <span class="hb-key">2</span><span id="hbSkIcon1" class="hb-ico">🛡️</span>
+            <span id="hbSkName1" class="hb-lbl">技能2</span><span id="hbSkCd1" class="hb-cd"></span>
+          </button>
+          <button id="hbSkBtn2" class="hb-slot sk-slot" type="button" title="技能 3">
+            <span class="hb-key">3</span><span id="hbSkIcon2" class="hb-ico">🔥</span>
+            <span id="hbSkName2" class="hb-lbl">技能3</span><span id="hbSkCd2" class="hb-cd"></span>
+          </button>
+          <div class="hb-sep"></div>
+          <button id="hbAutoBtn" class="hb-slot auto-btn" type="button" title="自動掛機 (Z)">
+            <span class="hb-key">Z</span><span class="hb-ico">⚔️</span>
+            <span id="hbAutoLbl" class="hb-lbl">AUTO</span>
+          </button>
+        </div>
+
+        <!-- BOTTOM FULL-WIDTH EXP BAR -->
+        <div id="expBarWrap">
+          <div id="expFill"></div>
+          <span id="expLabel">EXP 0.0%</span>
+        </div>
+      </div>
+
+      <!-- TITLE SCREEN (3 CLASSIC LINEAGE W CLASSES) -->
+      <div id="titleScreen">
+        <div class="title-frame">
+          <div class="title-crest">✦ LINEAGE W DARK ARPG ✦</div>
+          <h1 class="title-logo">天棠(1.75c)</h1>
+          <p class="title-sub">經典四職（含👑王族）・創角ID與五大能力值・白綠藍紅紫變身・1~3轉天梯神殿・AUTO 掛機</p>
+          <div id="classGrid"></div>
+          <div id="charCreatePanel">
+            <div class="cc-id-col">
+              <div class="cc-label">✍️ 創造人物 ID（1–12 字）</div>
+              <div class="cc-id-row">
+                <input id="charNameInput" type="text" maxlength="12" placeholder="輸入人物ID（如：天棠霸主）" autocomplete="off">
+                <button id="btnRandomId" class="cc-rnd-btn" type="button">🎲 隨機ID</button>
+              </div>
+              <div class="cc-id-hint">進場後頭頂、左上角色欄、公頻與攻城賀報皆顯示你的專屬 ID</div>
+            </div>
+            <div class="cc-stats-col">
+              <div class="cc-stats-hdr">
+                <span class="cc-label">⚔️ 經典五大能力值分配</span>
+                <span id="statPtsLeft" class="cc-pts-badge has-pts">剩餘點數：10 / 10</span>
+                <button id="btnRollStats" class="cc-roll-btn" type="button">🎲 骰能力值</button>
+              </div>
+              <div id="createStatsGrid"></div>
+            </div>
+          </div>
+          <div class="title-actions">
+            <button id="btnStartNew" class="btn-start" type="button">⚔️ 創立角色・踏入亞丁</button>
+            <button id="btnContinue" class="btn-continue" type="button" style="display: none">繼續上次存檔</button>
+          </div>
+          <div class="title-hint">WASD / 虛擬搖桿移動 • 左鍵 / 攻擊鈕普攻 • 1/2/3 技能 • Z 開啟 AUTO 掛機 • 打怪掉 🎫 抽紅紫變身！</div>
+        </div>
+      </div>
+
+      <!-- MODAL 1: INVENTORY & AUTO-EQUIP -->
+      <div id="invModal" class="lw-modal">
+        <div class="lw-modal-card wide">
+          <div class="modal-hdr">
+            <h2>🎒 角色裝備與背包</h2>
+            <button id="btnCloseInv" class="modal-close" type="button">✕</button>
+          </div>
+          <div class="toggle-bar">
+            <button id="btnAutoEquipToggle" class="btn-gold active" type="button">✅ 撿裝自動換穿高階裝備：開啟</button>
+            <button id="btnAutoPotToggle" class="btn-gold active" type="button">✅ 自動喝紅水(65%)：開啟</button>
+          </div>
+          <div class="inv-layout">
+            <div class="inv-left">
+              <div class="sec-title">已穿戴裝備（6 部位）</div>
+              <div id="equipGrid" class="slot-grid-3"></div>
+              <div class="sec-title" style="margin-top: 10px">角色屬性</div>
+              <div id="statsBox" class="stats-box"></div>
+              <div id="attrBox" class="stats-box" style="margin-top: 8px"></div>
+            </div>
+            <div class="inv-right">
+              <div class="bag-toolbar">
+                <div id="bagCountTitle" class="sec-title">背包 0 / 60</div>
+                <div id="bagFilterTabs" class="bag-tabs"></div>
+                <button id="btnSellJunk" class="btn-gold bag-sell-btn" type="button">💰 一鍵出售低階／他職裝備</button>
+              </div>
+              <div class="bag-split">
+                <div id="bagGrid" class="bag-square-grid"></div>
+                <div id="itemDetailBox" class="detail-box bag-detail"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL 2: ENCHANT ANVIL -->
+      <div id="enchantModal" class="lw-modal">
+        <div class="lw-modal-card">
+          <div class="modal-hdr">
+            <h2>⚒️ 亞丁強化鐵砧（安定值 +6）</h2>
+            <button id="btnCloseEnchant" class="modal-close" type="button">✕</button>
+          </div>
+          <div id="enchScrollSummary" class="scroll-summary"></div>
+          <div class="ench-layout">
+            <div id="enchItemList" class="ench-list"></div>
+            <div id="enchStage" class="ench-stage"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL 3: LINEAGE W MORPH -->
+      <div id="morphModal" class="lw-modal">
+        <div class="lw-modal-card wide">
+          <div class="modal-hdr">
+            <h2>🎭 天堂W 變身圖鑑（白 → 綠 → 藍 → 紅 → 紫變）</h2>
+            <button id="btnCloseMorph" class="modal-close" type="button">✕</button>
+          </div>
+          <div class="modal-note">變身大幅提升攻擊速度與移動速度；藍／紅／紫變將於場上直接切換霸氣外觀、專屬光環與殘影！</div>
+          <div id="morphGrid" class="morph-grid"></div>
+        </div>
+      </div>
+
+      <!-- MODAL 4: MALL GACHA -->
+      <div id="gachaModal" class="lw-modal">
+        <div class="lw-modal-card wide">
+          <div class="modal-hdr">
+            <h2>💎 天棠(1.75c)商城抽獎（變身卡・紅紫神裝・祝福卷軸）</h2>
+            <button id="btnCloseGacha" class="modal-close" type="button">✕</button>
+          </div>
+          <div class="mall-tabs">
+            <button id="tabMallGacha" class="mall-tab active" type="button">💎 變身／神裝抽獎</button>
+            <button id="tabMallWhale" class="mall-tab whale-tab" type="button">💰 模擬儲值 NT$100,000（免花真錢）</button>
+          </div>
+          <div id="gachaWallet" class="gacha-wallet"></div>
+          <div id="whalePanel" class="whale-panel" style="display: none">
+            <div class="whale-disclaimer">🛡️ 單機趣味模擬儲值・免花真錢（純屬娛樂體驗，無任何真實付款或金流表單）</div>
+            <div class="whale-topup-card">
+              <div class="whale-topup-info">
+                <div class="whale-topup-title">⚡ 現實充值模擬包：NT$100,000 神豪幣</div>
+                <div class="whale-topup-sub">一鍵免費領取 100,000 天幣，立刻解鎖霸氣金色稱號【💸 台幣戰士】！</div>
+              </div>
+              <button id="btnSimTopUp" class="btn-whale-go" type="button">⚡ 一鍵模擬儲值 NT$100,000（免費趣味體驗）</button>
+            </div>
+            <div class="whale-shop-hdr">👑 台幣戰士神裝直購區（嚴格發放當前職業神裝 • ⏱ 限時租賃 15 分鐘，到期自動回收！）</div>
+            <div id="whaleGearGrid" class="whale-gear-grid"></div>
+          </div>
+          <div id="gachaMainWrap">
+          <div id="gachaPityWrap" class="gacha-pity-wrap">
+            <div id="gachaPityLabel" class="gacha-pity-label">🔥 100 抽本職神裝大保底：目前 0 / 100 抽（滿 100 抽必出本職 +8～+11 神裝！）</div>
+            <div class="gacha-pity-bar"><div id="gachaPityFill" class="gacha-pity-fill"></div></div>
+          </div>
+          <div class="gacha-btns">
+            <button id="btnGacha1Ticket" class="btn-primary" type="button">🎫 單抽（消耗 1 抽獎券）</button>
+            <button id="btnGacha11Ticket" class="btn-epic" type="button">🎫 11連抽（10 抽獎券 • 保底藍以上！）</button>
+            <button id="btnGacha1Gold" class="btn-gold" type="button">🪙 單抽（350 天幣）</button>
+            <button id="btnGacha50Ticket" class="btn-mythic" type="button">🔥 50連抽（45 券 • 衝保底！）</button>
+            <button id="btnGacha11Gold" class="btn-gold" type="button">🪙 11連抽（3,200 天幣）</button>
+            <button id="btnGacha50Gold" class="btn-gold" type="button">🪙 50連抽（13,500 天幣）</button>
+          </div>
+          <div id="gachaResults" class="gacha-grid">
+            <div class="detail-empty">點擊上方按鈕立即抽卡！打怪、開寶箱、討伐 Boss 皆會掉落 🎫 商城抽獎券！</div>
+          </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL 5: CAMP SHOP -->
+      <div id="shopModal" class="lw-modal">
+        <div class="lw-modal-card">
+          <div class="modal-hdr">
+            <h2>🏪 亞丁補給商人</h2>
+            <button id="btnCloseShop" class="modal-close" type="button">✕</button>
+          </div>
+          <div id="shopGoldLabel" class="scroll-summary"></div>
+          <div id="shopList" class="shop-grid"></div>
+        </div>
+      </div>
+
+      <!-- MODAL 5.5: WORLD TELEPORT & ORC CASTLE SIEGE -->
+      <div id="portalModal" class="lw-modal">
+        <div class="lw-modal-card wide">
+          <div class="modal-hdr">
+            <h2>🗺️ 亞丁世界傳送陣＆攻城戰</h2>
+            <button id="btnClosePortal" class="modal-close" type="button">✕</button>
+          </div>
+          <div class="modal-note">隨時一鍵傳送至經典《天堂》特色獵場、說話之島地監，或立即發起「🏰 妖堡攻城戰」奪取王冠與城稅大獎！</div>
+          <div id="portalGrid" class="portal-grid"></div>
+        </div>
+      </div>
+
+      <!-- MODAL 5.6: THREE GREAT CASTLE SIEGES -->
+      <div id="siegeSelectModal" class="lw-modal">
+        <div class="lw-modal-card wide">
+          <div class="modal-hdr">
+            <h2>🏰 三大經典名城攻城戰（攻下即解鎖城主專屬守衛隨行打怪！）</h2>
+            <button id="btnCloseSiegeSelect" class="modal-close" type="button">✕</button>
+          </div>
+          <div class="modal-note">選擇目標城堡發起 3 階段熱血血盟大混戰：破城門 → 毀守護塔 → 斬城主奪王冠！攻下後可隨時帶該城守衛去全地圖打怪！</div>
+          <div id="siegeSelectGrid" class="siege-select-grid"></div>
+        </div>
+      </div>
+
+
+      <!-- MODAL 5.8: LV.99 REBIRTH RITUAL -->
+      <div id="rebirthModal" class="lw-modal">
+        <div class="lw-modal-card small">
+          <div class="modal-hdr">
+            <h2 id="rbModalTitle">🌟 1轉覺醒儀式</h2>
+            <button id="btnCloseRebirth" class="modal-close" type="button">✕</button>
+          </div>
+          <div class="rb-modal-body">
+            <div class="rb-stage-row">
+              <span id="rbCurStage" class="rb-cur-badge">0轉 Lv.99</span>
+              <span class="rb-arrow">➜</span>
+              <span id="rbNextStage" class="rb-next-badge tier-1">1轉 Lv.1</span>
+            </div>
+            <div id="rbPreviewWrap" class="rb-preview-wrap tier-1">
+              <img id="rbPreviewImg" alt="轉生外觀預覽">
+            </div>
+            <div id="rbLookDesc" class="rb-look-desc"></div>
+            <div id="rbPerkList" class="rb-perk-list"></div>
+            <div class="rb-actions">
+              <button id="btnConfirmRebirth" class="rb-confirm-btn tier-1" type="button">🌟 確認轉生覺醒！</button>
+              <button id="btnCancelRebirth" class="btn-gold" type="button">稍後再轉</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL 6: END / REVIVE -->
+      <div id="endModal" class="lw-modal">
+        <div class="lw-modal-card small">
+          <h2 id="endTitle" style="text-align: center; margin-bottom: 10px">💀 你已陣亡</h2>
+          <p id="endMsg" style="text-align: center; color: #c8bcae; margin-bottom: 18px; line-height: 1.6"></p>
+          <div style="display: flex; gap: 10px; justify-content: center">
+            <button id="btnEndPrimary" class="btn-primary" type="button">復活</button>
+            <button id="btnEndTitle" class="btn-gold" type="button">返回標題</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+<script src="boot.js"></script>
+<script src="assets_part1.js"></script>
+<script src="assets_part2.js"></script>
+<script src="lw_data_audio.js"></script>
+<script src="lw_engine_render.js"></script>
+<script src="lw_ui_modals.js"></script>
+</body>
+</html>
