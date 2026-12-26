@@ -2,7 +2,7 @@ var SLOT_KEYS = ["weapon", "helm", "armor", "amulet", "ring", "boots"];
 var SLOT_ICONS = { weapon: "⚔️", helm: "🪖", armor: "🛡️", amulet: "📿", ring: "💍", boots: "🥾" };
 var SLOT_LABELS = { weapon: "武器", helm: "頭盔", armor: "盔甲", amulet: "項鍊", ring: "戒指", boots: "長靴" };
 
-/* ========== v1.75c: CLASSIC LINEAGE CHARACTER CREATION (4 CLASSES + ID + 5 STATS) ========== */
+/* ========== v1.76c: CLASSIC LINEAGE CHARACTER CREATION (4 CLASSES + ID + 5 STATS) ========== */
 var CREATE_BONUS_TOTAL = 10;
 function ensureCharCreateState() {
   if (!G.charCreate) {
@@ -207,6 +207,15 @@ function continueSavedGame() {
   p.attrPts = save.attrPts || 0; p.attrs = save.attrs || p.attrs;
   if (typeof normalizePlayerAttrs === "function") normalizePlayerAttrs(p);
   p.gold = save.gold || 0; p.tickets = (save.tickets !== undefined ? save.tickets : 5);
+  // v1.76c: restore EXP boost (real-time countdown continues while offline)
+  p.expBoostBag = { 20: 0, 50: 0, 80: 0 };
+  if (save.expBoostBag) { p.expBoostBag[20] = save.expBoostBag[20] || 0; p.expBoostBag[50] = save.expBoostBag[50] || 0; p.expBoostBag[80] = save.expBoostBag[80] || 0; }
+  p.expBuffPct = 0; p.expBuffEndsAt = 0; p._expBuffWasActive = false;
+  if (save.expBuffPct > 0 && save.expBuffRemainingSec > 0) {
+    var _elapsed = save.expBuffSavedAt ? Math.max(0, (Date.now() - save.expBuffSavedAt) / 1000) : 0;
+    var _remLeft = save.expBuffRemainingSec - _elapsed;
+    if (_remLeft > 0) { p.expBuffPct = save.expBuffPct; p.expBuffEndsAt = Date.now() + _remLeft * 1000; p._expBuffWasActive = true; }
+  }
   p.potions = save.potions !== undefined ? save.potions : 10;
   p.greenPots = save.greenPots !== undefined ? save.greenPots : 5;
   p.bravePots = save.bravePots !== undefined ? save.bravePots : 3;
@@ -619,6 +628,7 @@ function renderInventoryModal() {
   var bagGrid = document.getElementById("bagGrid");
   clearEl(bagGrid);
   var shown = 0;
+  if (G.bagFilter === "consum" || G.bagFilter === "all") shown += appendExpBoostBagTiles(bagGrid, p);
   if (G.bagFilter === "consum") {
     var cons = [
       ["🧪", "紅水", p.potions], ["💚", "綠水", p.greenPots], ["🔥", "勇水", p.bravePots],
@@ -664,6 +674,22 @@ function renderInventoryModal() {
   // Compact detail panel
   var det = document.getElementById("itemDetailBox");
   clearEl(det);
+  if (G.selectedInvSource === "expboost") {
+    var selPct = parseInt(String(G.selectedInvId || "").replace("expb", ""), 10);
+    var selIt = expBoostItemByPct(selPct);
+    if (selIt && expBoostBagCount(p, selPct) > 0) {
+      det.appendChild(mkEl("div", "detail-title", selIt.name));
+      det.appendChild(mkEl("div", "detail-sub", "商城寶物 • 經驗值 +" + selPct + "% • 持續 10 分鐘 • 持有 x" + expBoostBagCount(p, selPct)));
+      det.appendChild(mkEl("div", "detail-sub", "點擊背包格子或下方按鈕即可使用；同類延長 +10 分鐘（上限 60 分鐘）"));
+      var useRow = mkEl("div", "detail-actions");
+      var useBtn = mkEl("button", "btn-primary", "⚡ 使用");
+      useBtn.type = "button";
+      useBtn.onclick = function() { useExpBoostFromBag(selPct); if (expBoostBagCount(p, selPct) <= 0) { G.selectedInvSource = null; } renderInventoryModal(); };
+      useRow.appendChild(useBtn);
+      det.appendChild(useRow);
+      return;
+    }
+  }
   if (G.selectedInvSource === "consum") {
     var sc = G.selectedConsum;
     if (sc) {
@@ -1060,6 +1086,8 @@ function renderShopModal() {
   document.getElementById("shopGoldLabel").textContent = "持有天幣：🪙 " + p.gold + "   |   🎫 抽獎券：" + p.tickets;
   var list = document.getElementById("shopList");
   clearEl(list);
+  // v1.76c: Mall EXP boost treasures (top block)
+  if (typeof renderExpBoostShopSection === "function") renderExpBoostShopSection(list, p);
   var goods = [
     { name: "🧪 治療紅水 x5", desc: "恢復 50% 血量與 22% 魔力", price: 120, buy: function() { p.potions += 5; } },
     { name: "💚 加速綠水 x3", desc: "35 秒內攻速 +25% / 移速 +25%", price: 180, buy: function() { p.greenPots += 3; } },
@@ -1145,6 +1173,13 @@ function renderShopModal() {
   }
   // Show equipment section (with class badges) at the top of the merchant list
   for (var rn = _equipNodes.length - 1; rn >= 0; rn--) list.insertBefore(_equipNodes[rn], list.firstChild);
+  // v1.76c: keep 商城寶物（經驗加成） pinned at the very top of the shop
+  var _expSec = document.getElementById("expBoostShopSection");
+  if (_expSec) {
+    var _expSep = _expSec.nextElementSibling;
+    list.insertBefore(_expSec, list.firstChild);
+    if (_expSep && _expSep.classList.contains("exp-shop-sep")) list.insertBefore(_expSep, _expSec.nextElementSibling);
+  }
 }
 
 /* ========== END MODAL (DEATH / VICTORY) ========== */
@@ -1870,3 +1905,71 @@ window.openRebirthModal = openRebirthModal;
     }
   };
 })();
+
+
+/* ========== v1.76c: MALL EXP BOOST SHOP SECTION & BAG CONSUMABLES ========== */
+function renderExpBoostShopSection(list, p) {
+  var sec = mkEl("div", "exp-shop-section");
+  sec.id = "expBoostShopSection";
+  var hdr = mkEl("div", "exp-shop-hdr", "✨ 商城寶物（經驗加成）");
+  sec.appendChild(hdr);
+  var curPct = expBoostActivePct(p);
+  var status = mkEl("div", "exp-shop-status", curPct > 0
+    ? ("目前生效：⚡ EXP +" + curPct + "%　剩餘 " + expBoostFmt(expBoostRemaining(p)) + "（同類延長 +10 分鐘，上限 60 分鐘）")
+    : "目前未啟用經驗加成　•　使用遊戲內天幣購買，同類可疊加延長至 60 分鐘");
+  sec.appendChild(status);
+  var grid = mkEl("div", "exp-shop-grid");
+  for (var i = 0; i < EXP_BOOST_ITEMS.length; i++) {
+    (function(it) {
+      var card = mkEl("div", "exp-shop-card tier-" + it.pct);
+      card.setAttribute("data-exp-pct", String(it.pct));
+      card.appendChild(mkEl("div", "exp-shop-name", it.name));
+      card.appendChild(mkEl("div", "exp-shop-desc", "經驗值 +" + it.pct + "%　•　持續 10 分鐘"));
+      card.appendChild(mkEl("div", "exp-shop-price", "🪙 " + it.price.toLocaleString() + " 天幣"));
+      var owned = expBoostBagCount(p, it.pct);
+      card.appendChild(mkEl("div", "exp-shop-owned", "🎒 背包持有 x" + owned));
+      var row = mkEl("div", "exp-shop-btns");
+      var b1 = mkEl("button", "btn-primary exp-buy-use", "⚡ 購買並啟用");
+      b1.type = "button";
+      b1.disabled = p.gold < it.price;
+      b1.onclick = function() { buyExpBoost(it.pct, true); };
+      var b2 = mkEl("button", "btn-gold exp-buy-bag", "🎒 買入背包");
+      b2.type = "button";
+      b2.disabled = p.gold < it.price;
+      b2.onclick = function() { buyExpBoost(it.pct, false); };
+      row.appendChild(b1); row.appendChild(b2);
+      card.appendChild(row);
+      grid.appendChild(card);
+    })(EXP_BOOST_ITEMS[i]);
+  }
+  sec.appendChild(grid);
+  var sep = mkEl("div", "exp-shop-sep", "🏪 補給商品");
+  list.appendChild(sec);
+  list.appendChild(sep);
+}
+
+function appendExpBoostBagTiles(bagGrid, p) {
+  var n = 0;
+  for (var i = 0; i < EXP_BOOST_ITEMS.length; i++) {
+    (function(it) {
+      var cnt = expBoostBagCount(p, it.pct);
+      if (cnt <= 0) return;
+      var selId = "expb" + it.pct;
+      var t = mkEl("div", "bag-tile exp-bag-tile tier-" + it.pct + (G.selectedInvSource === "expboost" && G.selectedInvId === selId ? " selected" : ""));
+      t.setAttribute("data-exp-pct", String(it.pct));
+      t.title = it.name + " x" + cnt + "（點擊使用）";
+      t.appendChild(mkEl("div", "bag-ico", it.icon));
+      t.appendChild(mkEl("div", "bag-cnt", "x" + cnt));
+      t.appendChild(mkEl("div", "bag-cls k-all", "EXP+" + it.pct + "%"));
+      t.onclick = function() {
+        G.selectedInvSource = "expboost"; G.selectedInvId = selId;
+        useExpBoostFromBag(it.pct);
+        if (expBoostBagCount(p, it.pct) <= 0) { G.selectedInvSource = null; G.selectedInvId = null; }
+        renderInventoryModal();
+      };
+      bagGrid.appendChild(t);
+      n++;
+    })(EXP_BOOST_ITEMS[i]);
+  }
+  return n;
+}

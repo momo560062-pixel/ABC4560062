@@ -1019,7 +1019,7 @@ function drawHeroSprite(c, p, x, y) {
     c.restore();
   }
 
-  // Custom Player ID Nameplate (v1.75c)
+  // Custom Player ID Nameplate (v1.76c)
   {
     c.save();
     var pNameTxt = (p.classId === "royal" ? "👑 " : "") + playerDisplayName(p);
@@ -1389,6 +1389,7 @@ function createNewPlayer(classId, customName, customAttrs) {
     potions: 12, greenPots: 5, bravePots: 3, returnScrolls: 3, teleportScrolls: 50,
     wepScrolls: 3, armScrolls: 3, blessWepScrolls: 1, blessArmScrolls: 1,
     potCd: 0, greenTimer: 0, braveTimer: 0,
+    expBuffPct: 0, expBuffEndsAt: 0, expBoostBag: { 20: 0, 50: 0, 80: 0 },
     morphId: "m_apprentice",
     unlockedMorphs: ["m_apprentice"],
     floorNum: 1, x: 0, y: 0, facing: 0,
@@ -1447,6 +1448,165 @@ function recalcPlayerStats(p, fillVitals) {
   if (typeof syncSummonHud === "function") syncSummonHud();
 }
 
+/* ========== v1.76c: MALL EXP BOOST TREASURES (10 MIN +20% / +50% / +80%) ========== */
+var EXP_BOOST_ITEMS = [
+  { pct: 20, key: "expBoost20", icon: "🧪", name: "🧪 經驗藥水 (20%)", short: "經驗藥水", price: 8000, desc: "經驗值 +20%，持續 10 分鐘" },
+  { pct: 50, key: "expBoost50", icon: "✨", name: "✨ 強化經驗符石 (50%)", short: "強化經驗符石", price: 25000, desc: "經驗值 +50%，持續 10 分鐘" },
+  { pct: 80, key: "expBoost80", icon: "👑", name: "👑 龍之鑽石・極 (80%)", short: "龍之鑽石・極", price: 60000, desc: "經驗值 +80%，持續 10 分鐘" }
+];
+var EXP_BOOST_DURATION = 600;
+var EXP_BOOST_CAP = 3600;
+function expBoostItemByPct(pct) {
+  for (var i = 0; i < EXP_BOOST_ITEMS.length; i++) if (EXP_BOOST_ITEMS[i].pct === pct) return EXP_BOOST_ITEMS[i];
+  return null;
+}
+function expBoostRemaining(p) {
+  if (!p || !(p.expBuffPct > 0) || !(p.expBuffEndsAt > 0)) return 0;
+  return Math.max(0, (p.expBuffEndsAt - Date.now()) / 1000);
+}
+function expBoostActivePct(p) {
+  return expBoostRemaining(p) > 0 ? p.expBuffPct : 0;
+}
+function expBoostFmt(sec) {
+  sec = Math.max(0, Math.ceil(sec));
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+}
+function expBoostBagCount(p, pct) {
+  if (!p.expBoostBag) p.expBoostBag = { 20: 0, 50: 0, 80: 0 };
+  return p.expBoostBag[pct] || 0;
+}
+// Check whether using pct is allowed right now (lower tier blocked by higher active tier, or same tier at cap)
+function expBoostCanUse(p, pct) {
+  var rem = expBoostRemaining(p);
+  var cur = rem > 0 ? p.expBuffPct : 0;
+  if (cur > pct) return { ok: false, msg: "⚠️ 目前已啟用更高等級的經驗加成（EXP +" + cur + "%），未消耗道具與天幣" };
+  if (cur === pct && rem + EXP_BOOST_DURATION > EXP_BOOST_CAP + 0.5 && rem >= EXP_BOOST_CAP - 0.5) return { ok: false, msg: "⚠️ 經驗加成 +" + pct + "% 已達 60 分鐘上限，未消耗道具與天幣" };
+  return { ok: true };
+}
+// Apply buff. Returns true if applied.
+function applyExpBoost(pct, sourceLabel) {
+  var p = G.player; if (!p) return false;
+  var chk = expBoostCanUse(p, pct);
+  if (!chk.ok) { showToast(chk.msg); return false; }
+  var rem = expBoostRemaining(p);
+  var cur = rem > 0 ? p.expBuffPct : 0;
+  var newRem, verb;
+  if (cur === pct) {
+    newRem = Math.min(EXP_BOOST_CAP, rem + EXP_BOOST_DURATION);
+    verb = "延長";
+  } else if (cur > 0 && pct > cur) {
+    newRem = Math.max(rem, EXP_BOOST_DURATION);
+    verb = "升級";
+  } else {
+    newRem = EXP_BOOST_DURATION;
+    verb = "啟用";
+  }
+  p.expBuffPct = pct;
+  p.expBuffEndsAt = Date.now() + newRem * 1000;
+  p._expBuffWasActive = true;
+  var it = expBoostItemByPct(pct);
+  var msg = (it ? it.icon : "⚡") + " " + verb + "經驗加成 EXP +" + pct + "%！剩餘 " + expBoostFmt(newRem) + (sourceLabel ? "（" + sourceLabel + "）" : "");
+  showToast(msg);
+  if (typeof pushLwChat === "function") pushLwChat("system", "[經驗加成] " + msg);
+  if (typeof AudioEngine !== "undefined" && AudioEngine.sfx) AudioEngine.sfx("levelup");
+  updateExpBuffBadge();
+  return true;
+}
+function buyExpBoost(pct, activateNow) {
+  var p = G.player; if (!p) return false;
+  var it = expBoostItemByPct(pct); if (!it) return false;
+  if (p.gold < it.price) { showToast("🪙 天幣不足！需要 " + it.price.toLocaleString() + " 天幣"); return false; }
+  if (activateNow) {
+    var chk = expBoostCanUse(p, pct);
+    if (!chk.ok) { showToast(chk.msg); return false; }
+    p.gold -= it.price;
+    applyExpBoost(pct, "購買並啟用");
+  } else {
+    p.gold -= it.price;
+    expBoostBagCount(p, pct);
+    p.expBoostBag[pct] = (p.expBoostBag[pct] || 0) + 1;
+    if (typeof AudioEngine !== "undefined" && AudioEngine.sfx) AudioEngine.sfx("coin");
+    showToast("🎒 已買入背包：" + it.name + " x" + p.expBoostBag[pct] + "（背包 → 點擊即可使用）");
+  }
+  if (typeof renderShopModal === "function" && document.getElementById("shopModal").classList.contains("open")) renderShopModal();
+  if (typeof syncHudNow === "function") syncHudNow();
+  saveGame();
+  return true;
+}
+function useExpBoostFromBag(pct) {
+  var p = G.player; if (!p) return false;
+  if (expBoostBagCount(p, pct) <= 0) { showToast("背包中沒有這個經驗寶物"); return false; }
+  if (!applyExpBoost(pct, "背包使用")) return false;
+  p.expBoostBag[pct] -= 1;
+  if (typeof renderInventoryModal === "function" && document.getElementById("invModal").classList.contains("open")) renderInventoryModal();
+  saveGame();
+  return true;
+}
+function updateExpBuffBadge() {
+  var layer = document.getElementById("hudLayer");
+  if (!layer) return;
+  var badge = document.getElementById("expBuffBadge");
+  var p = G.player;
+  var playing = G.mode === "play" && p;
+  var rem = playing ? expBoostRemaining(p) : 0;
+  if (playing && rem <= 0 && p._expBuffWasActive) {
+    p._expBuffWasActive = false;
+    var oldPct = p.expBuffPct || 0;
+    p.expBuffPct = 0; p.expBuffEndsAt = 0;
+    var em = "⌛ 經驗加成 EXP +" + oldPct + "% 已結束";
+    showToast(em);
+    if (typeof pushLwChat === "function") pushLwChat("system", "[經驗加成] " + em);
+    saveGame();
+  }
+  if (rem <= 0) {
+    if (badge) badge.style.display = "none";
+    return;
+  }
+  if (!badge) {
+    badge = document.createElement("div");
+    badge.id = "expBuffBadge";
+    badge.className = "exp-buff-badge";
+    layer.appendChild(badge);
+  }
+  badge.style.display = "flex";
+  badge.className = "exp-buff-badge tier-" + p.expBuffPct + (rem <= 30 ? " ending" : "");
+  var txt = "⚡ EXP +" + p.expBuffPct + "% " + expBoostFmt(rem);
+  if (badge.textContent !== txt) badge.textContent = txt;
+  positionExpBuffBadge(badge);
+}
+function positionExpBuffBadge(badge) {
+  // Place under the top-left hero frame / guard strip, avoiding overlap with other HUD elements.
+  var layer = document.getElementById("hudLayer");
+  var lr = layer.getBoundingClientRect();
+  var top = 0, left = 12;
+  var ids = ["hudTopLeft", "v18StatusStrip"];
+  for (var i = 0; i < ids.length; i++) {
+    var el = document.getElementById(ids[i]);
+    if (!el) continue;
+    var cs = window.getComputedStyle(el);
+    if (cs.display === "none" || cs.visibility === "hidden") continue;
+    var r = el.getBoundingClientRect();
+    if (r.height < 2 || r.width < 2) continue;
+    if (ids[i] === "v18StatusStrip") {
+      var hasChild = false;
+      for (var c = 0; c < el.children.length; c++) {
+        var cr = el.children[c].getBoundingClientRect();
+        var ccs = window.getComputedStyle(el.children[c]);
+        if (cr.height > 2 && ccs.display !== "none") hasChild = true;
+      }
+      if (!hasChild) continue;
+    }
+    top = Math.max(top, r.bottom - lr.top);
+    if (ids[i] === "hudTopLeft") left = Math.max(10, r.left - lr.left);
+  }
+  badge.style.top = Math.round(top + 8) + "px";
+  badge.style.left = Math.round(left) + "px";
+}
+if (!window.__expBuffTicker) {
+  window.__expBuffTicker = setInterval(function() { try { updateExpBuffBadge(); } catch (e) {} }, 250);
+}
+
 function saveGame() {
   if (!G.player) return;
   try {
@@ -1458,6 +1618,8 @@ function saveGame() {
       blessWepScrolls: p.blessWepScrolls, blessArmScrolls: p.blessArmScrolls,
       morphId: p.morphId, unlockedMorphs: p.unlockedMorphs, castleLordTitle: p.castleLordTitle || null, peerlessUnlocked: !!p.peerlessUnlocked, showPeerlessTitle: p.showPeerlessTitle !== false, whaleUnlocked: !!p.whaleUnlocked, activeTitle: p.activeTitle || null, conqueredCastles: p.conqueredCastles || {}, activeGuardType: p.activeGuardType || null,
       floorNum: p.floorNum, equip: p.equip, bag: p.bag,
+      expBuffPct: expBoostActivePct(p), expBuffRemainingSec: Math.round(expBoostRemaining(p) * 10) / 10, expBuffSavedAt: Date.now(),
+      expBoostBag: p.expBoostBag || { 20: 0, 50: 0, 80: 0 },
       autoEquip: G.autoEquip, autoPot: G.autoPot
     }));
   } catch (e) {}
@@ -1992,6 +2154,7 @@ function enterCastleDefense(castleId) {
     mode: "defense",
     castleId: cid,
     timeLeft: 300,
+    endsAt: Date.now() + 300000,
     maxTime: 300,
     wave: 1,
     waveCounts: DEFENSE_WAVE_COUNTS.slice(),
@@ -2148,8 +2311,9 @@ function updateCastleDefense(dt) {
   if (!G.siege || G.siege.mode !== "defense" || G.siege.ended || !G.floor) return;
   var s = G.siege;
 
-  // Countdown 5:00 red timer
-  s.timeLeft = Math.max(0, s.timeLeft - dt);
+  // Countdown 5:00 red timer (v1.76c: real elapsed wall-clock time)
+  if (!s.endsAt) s.endsAt = Date.now() + Math.max(0, s.timeLeft) * 1000;
+  s.timeLeft = Math.max(0, (s.endsAt - Date.now()) / 1000);
   if (s.timeLeft <= 0) {
     endCastleDefense(true, "timeout");
     return;
@@ -2322,8 +2486,18 @@ function syncSiegeHud() {
   var hpEl = document.getElementById("siegeObjHpText");
   var fill = document.getElementById("siegeHpFill");
   var timerEl = document.getElementById("siegeDefenseTimer");
+  if (!timerEl) {
+    var _sh = wrap.querySelector(".siege-head");
+    if (_sh) {
+      timerEl = document.createElement("span");
+      timerEl.id = "siegeDefenseTimer";
+      timerEl.className = "siege-def-timer";
+      _sh.insertBefore(timerEl, _sh.firstChild);
+    }
+  }
 
   if (G.siege.mode === "defense") {
+    if (!G.siege.ended && G.siege.endsAt) G.siege.timeLeft = Math.max(0, (G.siege.endsAt - Date.now()) / 1000);
     wrap.classList.add("defense-mode");
     var s = G.siege;
     var sc = CASTLE_SIEGES[s.castleId] || CASTLE_SIEGES.orc_siege;
@@ -3966,6 +4140,165 @@ function drawSummon(c, s) {
 }
 
 
+/* ========== v1.76c: CASTLE LORD "SUMMON GUARD" HUD BUTTON (UP TO 3 GUARDS) ========== */
+var CASTLE_GUARD_MAX = 3;
+function guardFormationOffset(i) {
+  var offs = [{ x: -54, y: 26 }, { x: 54, y: 26 }, { x: 0, y: 66 }, { x: -92, y: 58 }, { x: 92, y: 58 }];
+  return offs[((i % offs.length) + offs.length) % offs.length];
+}
+function isCastleLordPlayer(p) {
+  if (!p) return false;
+  var c = p.conqueredCastles || {};
+  return !!(c.orc_siege || c.giran_siege || c.heine_siege || p.castleLordTitle);
+}
+function castleLordGuardKey(p) {
+  var c = p.conqueredCastles || {};
+  if (p.activeGuardType && CASTLE_GUARDS[p.activeGuardType] && p.activeGuardType !== "royal_guard") {
+    var ak = p.activeGuardType, cid = CASTLE_GUARDS[ak].castleId;
+    if (!cid || c[cid] || p.castleLordTitle) return ak;
+  }
+  if (c.orc_siege) return "orc";
+  if (c.giran_siege) return "giran";
+  if (c.heine_siege) return "heine";
+  return "orc";
+}
+function aliveCastleGuards() {
+  var out = [];
+  if (!G.guards) return out;
+  for (var i = 0; i < G.guards.length; i++) if (G.guards[i].hp > 0 && G.guards[i].guardKey !== "royal_guard") out.push(G.guards[i]);
+  return out;
+}
+function makeCastleGuard(p, guardKey, idx) {
+  var gd = CASTLE_GUARDS[guardKey];
+  var chaMult = (p.derived && p.derived.chaMult) ? p.derived.chaMult : 1.0;
+  var royalAllyBonus = (p.classId === "royal") ? 1.18 : 1.0;
+  var maxHp = Math.round(p.maxHp * gd.hpMult * chaMult * royalAllyBonus);
+  var atk = Math.max(24, Math.round(p.derived.atk * gd.atkMult * chaMult * royalAllyBonus));
+  var fo = guardFormationOffset(idx);
+  var gx = p.x + fo.x, gy = p.y + fo.y;
+  if (!G.inVillage && G.floor && typeof findWalkableNear === "function") {
+    var sp = findWalkableNear(gx, gy, 0, 40);
+    if (sp) { gx = sp.x; gy = sp.y; }
+  }
+  return {
+    id: uid(), guardKey: guardKey, name: gd.name, sprite: gd.sprite, color: gd.color,
+    x: gx, y: gy, vx: 0, vy: 0, hp: maxHp, maxHp: maxHp, atk: atk,
+    range: gd.range, atkCd: 0.25 + idx * 0.18, cdBase: gd.cd,
+    radius: 17, facing: 0, faceLeft: false, walkAnim: idx * 1.5, flash: 0, lunge: 0, stuckTimer: 0
+  };
+}
+function regroupCastleGuards() {
+  var p = G.player;
+  var alive = aliveCastleGuards();
+  for (var i = 0; i < alive.length; i++) {
+    var g = alive[i];
+    var fo = guardFormationOffset(i);
+    var gx = p.x + fo.x, gy = p.y + fo.y;
+    if (!G.inVillage && G.floor && typeof findWalkableNear === "function") {
+      var sp = findWalkableNear(gx, gy, 0, 36);
+      if (sp) { gx = sp.x; gy = sp.y; }
+    }
+    g.x = gx; g.y = gy; g.vx = 0; g.vy = 0; g.stuckTimer = 0;
+    G.effects.push({ type: "summon_circle", x: g.x, y: g.y, color: g.color || "#fde047", life: 0.6, maxLife: 0.6 });
+  }
+}
+function castleGuardButtonTap() {
+  var p = G.player;
+  if (!p || !isCastleLordPlayer(p)) return;
+  if (!G.guards) G.guards = [];
+  // drop dead entries
+  for (var d = G.guards.length - 1; d >= 0; d--) if (G.guards[d].hp <= 0) G.guards.splice(d, 1);
+  var alive = aliveCastleGuards();
+  if (alive.length >= CASTLE_GUARD_MAX) {
+    regroupCastleGuards();
+    showToast("🛡️ " + alive.length + " 位城堡守衛已集結！");
+    AudioEngine.sfx("coin");
+    syncCastleGuardBtn();
+    return;
+  }
+  // remove royal escort placeholders when calling castle guards
+  for (var r = G.guards.length - 1; r >= 0; r--) if (G.guards[r].guardKey === "royal_guard") G.guards.splice(r, 1);
+  var gk = castleLordGuardKey(p);
+  p.activeGuardType = gk;
+  var idx = aliveCastleGuards().length;
+  var ng = makeCastleGuard(p, gk, idx);
+  G.guards.push(ng);
+  G.effects.push({ type: "ring", x: ng.x, y: ng.y, r: 10, maxR: 52, color: ng.color, life: 0.4, maxLife: 0.4 });
+  spawnParticles(ng.x, ng.y - 16, ng.color, 16, 120, 0.45);
+  AudioEngine.sfx("levelup");
+  var n = aliveCastleGuards().length;
+  showToast("🛡️ 召喚【" + CASTLE_GUARDS[gk].name + "】！城堡守衛 " + n + "/" + CASTLE_GUARD_MAX + (n < CASTLE_GUARD_MAX ? "" : "（已滿，再按可集結）"));
+  if (typeof renderGuardBar === "function") renderGuardBar();
+  syncCastleGuardBtn();
+}
+function syncCastleGuardBtn() {
+  var layer = document.getElementById("hudLayer");
+  if (!layer) return;
+  var btn = document.getElementById("castleGuardSummonBtn");
+  var p = G.player;
+  var show = G.mode === "play" && p && isCastleLordPlayer(p);
+  if (!show) { if (btn) btn.style.display = "none"; return; }
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.id = "castleGuardSummonBtn";
+    btn.className = "castle-guard-summon-btn";
+    btn.type = "button";
+    btn.title = "城主專屬：召喚城堡守衛（最多 3 位）";
+    btn.onclick = function(ev) { ev.preventDefault(); ev.stopPropagation(); castleGuardButtonTap(); };
+    layer.appendChild(btn);
+  }
+  btn.style.display = "flex";
+  var n = Math.min(CASTLE_GUARD_MAX, aliveCastleGuards().length);
+  var txt = "🛡️ 召守衛 " + n + "/" + CASTLE_GUARD_MAX;
+  if (btn.textContent !== txt) btn.textContent = txt;
+  btn.classList.toggle("full", n >= CASTLE_GUARD_MAX);
+  positionCastleGuardBtn(btn);
+}
+function _hudRectVisible(el) {
+  if (!el) return null;
+  var cs = window.getComputedStyle(el);
+  if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity || "1") === 0) return null;
+  var r = el.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2) return null;
+  return r;
+}
+function positionCastleGuardBtn(btn) {
+  var layer = document.getElementById("hudLayer");
+  var lr = layer.getBoundingClientRect();
+  var left = 12, top = 0;
+  var tl = _hudRectVisible(document.getElementById("hudTopLeft"));
+  if (tl) { top = tl.bottom - lr.top; left = Math.max(10, tl.left - lr.left); }
+  var strip = document.getElementById("v18StatusStrip");
+  if (strip) {
+    for (var c = 0; c < strip.children.length; c++) {
+      var cr = _hudRectVisible(strip.children[c]);
+      if (cr) top = Math.max(top, cr.bottom - lr.top);
+    }
+  }
+  var badge = _hudRectVisible(document.getElementById("expBuffBadge"));
+  if (badge) top = Math.max(top, badge.bottom - lr.top);
+  var t = Math.round(top + 8);
+  btn.style.left = Math.round(left) + "px";
+  btn.style.top = t + "px";
+  // Avoid overlap with bottom controls (mage summon bar, joystick, skill bar, chat) on short screens
+  var obstacles = ["mageSummonBar", "lwChatBox", "joystickZone", "touchControls", "skillBar", "contextPrompt"];
+  var br = btn.getBoundingClientRect();
+  for (var k = 0; k < 2; k++) {
+    br = btn.getBoundingClientRect();
+    for (var o = 0; o < obstacles.length; o++) {
+      var orr = _hudRectVisible(document.getElementById(obstacles[o]));
+      if (!orr) continue;
+      var overlap = !(br.right < orr.left || br.left > orr.right || br.bottom < orr.top || br.top > orr.bottom);
+      if (overlap && orr.top - lr.top - br.height - 6 > 0) {
+        btn.style.top = Math.round(orr.top - lr.top - br.height - 6) + "px";
+      }
+    }
+  }
+}
+if (!window.__castleGuardTicker) {
+  window.__castleGuardTicker = setInterval(function() { try { syncCastleGuardBtn(); } catch (e) {} }, 300);
+}
+
 function summonMoveSpeed(s, p) {
   var pSpd = (p && p.derived && p.derived.spd) ? p.derived.spd : 212;
   if (s.typeId === "summon_dk") return Math.max(350, pSpd * 1.40);
@@ -4006,7 +4339,8 @@ function summonCastleGuards(guardKey, quiet) {
   var atk = Math.max(24, Math.round(p.derived.atk * gd.atkMult * chaMult * royalAllyBonus));
   var count = guardKey === "royal_guard" ? ((p.attrs && p.attrs.cha >= 18) ? 2 : 1) : ((p.attrs && p.attrs.cha >= 18) ? 3 : 2);
   for (var i = 0; i < count; i++) {
-    var gx = p.x + (i === 0 ? -44 : 44), gy = p.y + 24;
+    var _fo = guardFormationOffset(i);
+    var gx = p.x + _fo.x, gy = p.y + _fo.y;
     G.guards.push({
       id: uid(), guardKey: guardKey, name: gd.name, sprite: gd.sprite, color: gd.color,
       x: gx, y: gy, vx: 0, vy: 0, hp: maxHp, maxHp: maxHp, atk: atk,
@@ -4052,6 +4386,7 @@ function ensureGuardsNearPlayer(quiet) {
   var p = G.player;
   if (!p) return;
   if ((!G.guards || !G.guards.length) && p.activeGuardType && CASTLE_GUARDS[p.activeGuardType]) {
+    if (isCastleLordPlayer(p)) return; // v1.76c: castle lord guards are summoned manually via 🛡️ 召守衛 button
     summonCastleGuards(p.activeGuardType, !!quiet);
     return;
   }
@@ -4061,7 +4396,8 @@ function ensureGuardsNearPlayer(quiet) {
   }
   if (G.guards && G.guards.length) {
     for (var gi = 0; gi < G.guards.length; gi++) {
-      var gx = p.x + (gi === 0 ? -44 : 44), gy = p.y + 24;
+      var _fo0 = guardFormationOffset(gi);
+      var gx = p.x + _fo0.x, gy = p.y + _fo0.y;
       if (!G.inVillage && G.floor && typeof findWalkableNear === "function") {
         var sp = findWalkableNear(p.x, p.y, 28, 64);
         gx = sp.x; gy = sp.y;
@@ -4077,7 +4413,7 @@ function updateGuards(dt) {
   var p = G.player;
   if (!p) return;
   if ((!G.guards || !G.guards.length) && p.activeGuardType && CASTLE_GUARDS[p.activeGuardType]) {
-    summonCastleGuards(p.activeGuardType, true);
+    if (!isCastleLordPlayer(p)) summonCastleGuards(p.activeGuardType, true);
   } else if ((!G.guards || !G.guards.length) && p.classId === "royal" && CASTLE_GUARDS.royal_guard) {
     summonCastleGuards("royal_guard", true);
   }
@@ -4087,15 +4423,16 @@ function updateGuards(dt) {
 
   for (var i = 0; i < G.guards.length; i++) {
     var g = G.guards[i];
-    if (g.hp <= 0) { g.hp = g.maxHp; g.x = p.x + (i === 0 ? -42 : 42); g.y = p.y + 22; }
+    if (g.hp <= 0) { G.guards.splice(i, 1); i--; if (typeof syncCastleGuardBtn === "function") syncCastleGuardBtn(); continue; }
     if (g.flash > 0) g.flash = Math.max(0, g.flash - dt);
     if (g.lunge > 0) g.lunge = Math.max(0, g.lunge - dt * 4);
     if (g.atkCd > 0) g.atkCd -= dt;
 
     var dp = dist(g.x, g.y, p.x, p.y);
     if (dp > 440 || g.stuckTimer > 1.4) {
-      g.x = p.x + (i === 0 ? -44 : 44);
-      g.y = p.y + 24;
+      var _fo1 = guardFormationOffset(i);
+      g.x = p.x + _fo1.x;
+      g.y = p.y + _fo1.y;
       g.stuckTimer = 0;
       G.effects.push({ type: "ring", x: g.x, y: g.y, r: 8, maxR: 40, color: g.color, life: 0.28, maxLife: 0.28 });
     }
@@ -4164,7 +4501,8 @@ function updateGuards(dt) {
         }
       }
     } else {
-      var fx = p.x + (i === 0 ? -48 : 48), fy = p.y + 26;
+      var _fo2 = guardFormationOffset(i);
+      var fx = p.x + _fo2.x, fy = p.y + _fo2.y;
       var df = dist(g.x, g.y, fx, fy);
       if (df > 20) {
         var fa = Math.atan2(fy - g.y, fx - g.x);
@@ -4232,6 +4570,18 @@ function checkRentalExpiry() {
     saveGame();
   }
   return { expiredCount: expired.length, minRemainingMs: minRem < Infinity ? minRem : null };
+}
+
+/* ========== v1.76c: REAL-TIME COUNTDOWN TICKER (defense / whale rental / EXP boost) ========== */
+if (!window.__lwCountdownTicker) {
+  window.__lwCountdownTicker = setInterval(function() {
+    try {
+      if (!G.player || G.mode === "title") return;
+      if (typeof checkRentalExpiry === "function") checkRentalExpiry();
+      if (G.siege && typeof syncSiegeHud === "function") syncSiegeHud();
+      if (typeof updateExpBuffBadge === "function") updateExpBuffBadge();
+    } catch (err) {}
+  }, 250);
 }
 
 function updateSummons(dt) {
@@ -4799,13 +5149,15 @@ function gainXp(amount, fx, fy) {
   var p = G.player;
   var maxLv = typeof MAX_LEVEL === "number" ? MAX_LEVEL : 99;
   amount = Math.max(0, Math.round(amount || 0));
+  var _expBoostPct = expBoostActivePct(p);
+  if (_expBoostPct > 0 && amount > 0) amount = Math.max(amount, Math.round(amount * (1 + _expBoostPct / 100)));
   if (p.level >= maxLv) {
     p.level = maxLv;
     p.xp = p.xpNext;
     return;
   }
   p.xp += amount;
-  if (amount > 0) addFloat((fx != null ? fx : p.x) + 10, (fy != null ? fy : p.y - 70), "+" + amount + " EXP", "#9dffb0", 16, true);
+  if (amount > 0) addFloat((fx != null ? fx : p.x) + 10, (fy != null ? fy : p.y - 70), "+" + amount + " EXP" + (_expBoostPct > 0 ? " (+" + _expBoostPct + "%)" : ""), _expBoostPct > 0 ? "#ffe066" : "#9dffb0", _expBoostPct > 0 ? 18 : 16, true);
   while (p.xp >= p.xpNext && p.level < maxLv) {
     p.xp -= p.xpNext; p.level++; p.attrPts += 3;
     p.xpNext = Math.round(100 * Math.pow(1.14, p.level - 1));
@@ -5615,7 +5967,8 @@ function tpBringCompanions() {
   if (G.guards && G.guards.length) {
     for (var g = 0; g < G.guards.length; g++) {
       var gd = G.guards[g];
-      var spot = tpFindSpotAround(p.x, p.y, 34, 70, -9999, -9999, 0) || { x: p.x + (g === 0 ? -44 : 44), y: p.y + 24 };
+      var _fo3 = guardFormationOffset(g);
+      var spot = tpFindSpotAround(p.x + _fo3.x * 0.6, p.y + _fo3.y * 0.6, 22, 60, -9999, -9999, 0) || { x: p.x + _fo3.x, y: p.y + _fo3.y };
       gd.x = spot.x; gd.y = spot.y; gd.vx = 0; gd.vy = 0; gd.stuckTimer = 0;
       G.effects.push({ type: "summon_circle", x: gd.x, y: gd.y, color: "#7dd3fc", life: 0.6, maxLife: 0.6 });
     }
