@@ -2,7 +2,7 @@ var SLOT_KEYS = ["weapon", "helm", "armor", "amulet", "ring", "boots"];
 var SLOT_ICONS = { weapon: "⚔️", helm: "🪖", armor: "🛡️", amulet: "📿", ring: "💍", boots: "🥾" };
 var SLOT_LABELS = { weapon: "武器", helm: "頭盔", armor: "盔甲", amulet: "項鍊", ring: "戒指", boots: "長靴" };
 
-/* ========== v1.77c: CLASSIC LINEAGE CHARACTER CREATION (4 CLASSES + ID + 6 STATS) ========== */
+/* ========== v1.78c: CLASSIC LINEAGE CHARACTER CREATION (4 CLASSES + ID + 6 STATS) ========== */
 var CREATE_BONUS_TOTAL = 10;
 function ensureCharCreateState() {
   if (!G.charCreate) {
@@ -209,7 +209,7 @@ function continueSavedGame() {
   p.attrPts = save.attrPts || 0; p.attrs = save.attrs || p.attrs;
   if (typeof normalizePlayerAttrs === "function") normalizePlayerAttrs(p);
   p.gold = save.gold || 0; p.tickets = (save.tickets !== undefined ? save.tickets : 5);
-  // v1.77c: restore EXP boost (real-time countdown continues while offline)
+  // v1.78c: restore EXP boost (real-time countdown continues while offline)
   p.expBoostBag = { 20: 0, 50: 0, 80: 0 };
   if (save.expBoostBag) { p.expBoostBag[20] = save.expBoostBag[20] || 0; p.expBoostBag[50] = save.expBoostBag[50] || 0; p.expBoostBag[80] = save.expBoostBag[80] || 0; }
   p.expBuffPct = 0; p.expBuffEndsAt = 0; p._expBuffWasActive = false;
@@ -1097,7 +1097,7 @@ function renderShopModal() {
   document.getElementById("shopGoldLabel").textContent = "持有天幣：🪙 " + p.gold + "   |   🎫 抽獎券：" + p.tickets;
   var list = document.getElementById("shopList");
   clearEl(list);
-  // v1.77c: Mall EXP boost treasures (top block)
+  // v1.78c: Mall EXP boost treasures (top block)
   if (typeof renderExpBoostShopSection === "function") renderExpBoostShopSection(list, p);
   var goods = [
     { name: "🧪 治療紅水 x5", desc: "恢復 50% 血量與 22% 魔力", price: 120, buy: function() { p.potions += 5; } },
@@ -1184,7 +1184,7 @@ function renderShopModal() {
   }
   // Show equipment section (with class badges) at the top of the merchant list
   for (var rn = _equipNodes.length - 1; rn >= 0; rn--) list.insertBefore(_equipNodes[rn], list.firstChild);
-  // v1.77c: keep 商城寶物（經驗加成） pinned at the very top of the shop
+  // v1.78c: keep 商城寶物（經驗加成） pinned at the very top of the shop
   var _expSec = document.getElementById("expBoostShopSection");
   if (_expSec) {
     var _expSep = _expSec.nextElementSibling;
@@ -1444,7 +1444,7 @@ function openPortalModal() {
   var grid = document.getElementById("portalGrid");
   if (!grid) return;
   while (grid.firstChild) grid.removeChild(grid.firstChild);
-  // v1.77c: 城堡內殿 entry (castle lords only)
+  // v1.78c: 城堡內殿 entry (castle lords only)
   if (G.player && typeof isCastleLordPlayer === "function" && isCastleLordPlayer(G.player)) {
     var ihCard = mkEl("button", "portal-card inner-hall-card");
     ihCard.id = "btnPortalInnerHall";
@@ -1544,7 +1544,7 @@ function openPortalModal() {
 
   grid.appendChild(mkEl("div", "portal-sec-title", "🌍 經典特色地圖（全新地貌與專屬首領）"));
   var bioRow = mkEl("div", "portal-row");
-  var biomeIds = ["gludio", "elven_forest", "dragon_valley"];
+  var biomeIds = ["gludio", "elven_forest", "dragon_valley", "dragon_valley_6", "eva_sea"];
   for (var bi = 0; bi < biomeIds.length; bi++) {
     (function(mid) {
       var m = WORLD_MAPS[mid];
@@ -1638,7 +1638,7 @@ function openSiegeSelectModal() {
   if (!grid || !G.player) return;
   clearEl(grid);
   var p = G.player;
-  // v1.77c: 城堡內殿 entry in the siege/castle modal (castle lords only)
+  // v1.78c: 城堡內殿 entry in the siege/castle modal (castle lords only)
   if (typeof isCastleLordPlayer === "function" && isCastleLordPlayer(p)) {
     var ihBtn = mkEl("button", "btn-primary inner-hall-entry-btn", "🏰 進入城堡內殿（管家・列隊士兵・總管領守衛出征）");
     ihBtn.id = "btnSiegeInnerHall";
@@ -1939,7 +1939,7 @@ window.openRebirthModal = openRebirthModal;
 })();
 
 
-/* ========== v1.77c: MALL EXP BOOST SHOP SECTION & BAG CONSUMABLES ========== */
+/* ========== v1.78c: MALL EXP BOOST SHOP SECTION & BAG CONSUMABLES ========== */
 function renderExpBoostShopSection(list, p) {
   var sec = mkEl("div", "exp-shop-section");
   sec.id = "expBoostShopSection";
