@@ -1347,7 +1347,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 #templeNextBtn:hover { filter: brightness(1.15); }
 
-/* ========== v1.80c: CLASSIC LINEAGE CHARACTER CREATION & ROYAL CLASS ========== */
+/* ========== v1.81c: CLASSIC LINEAGE CHARACTER CREATION & ROYAL CLASS ========== */
 #titleScreen {
   align-items: flex-start;
   padding: 10px 14px;
@@ -1478,7 +1478,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   #createStatsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* ========== v1.80c: MALL EXP BOOST TREASURES & HUD BADGE ========== */
+/* ========== v1.81c: MALL EXP BOOST TREASURES & HUD BADGE ========== */
 #shopList .exp-shop-section, #shopList .exp-shop-sep { grid-column: 1 / -1; }
 .exp-shop-section {
   border: 1.5px solid rgba(255, 214, 92, 0.65); border-radius: 12px; padding: 10px 10px 12px;
@@ -1526,7 +1526,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .exp-buff-badge.ending { border-color: #ff7a5a; }
 @keyframes expBuffGlow { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
 
-/* ========== v1.80c: CASTLE LORD SUMMON GUARD HUD BUTTON ========== */
+/* ========== v1.81c: CASTLE LORD SUMMON GUARD HUD BUTTON ========== */
 .castle-guard-summon-btn {
   position: absolute; z-index: 28; display: none; align-items: center; justify-content: center;
   min-height: 42px; min-width: 132px; padding: 6px 14px; border-radius: 999px;
@@ -1538,7 +1538,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .castle-guard-summon-btn.full { border-color: #7dd3fc; color: #e0f2fe; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65), 0 0 12px rgba(90, 190, 255, 0.5); }
 .castle-guard-summon-btn:active { transform: scale(0.96); }
 
-/* ========== v1.80c: CASTLE INNER HALL ========== */
+/* ========== v1.81c: CASTLE INNER HALL ========== */
 .inner-hall-btn {
   position: absolute; z-index: 28; display: none; align-items: center; justify-content: center;
   min-height: 36px; min-width: 132px; padding: 5px 12px; border-radius: 999px;
@@ -1571,12 +1571,12 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .ih-guard-pick.active { border-color: #fde047; color: #fde047; box-shadow: 0 0 10px rgba(253, 224, 71, 0.35); }
 .ih-dest-btn { background: linear-gradient(180deg, #1e3a5f, #0f1f36); border-color: #60a5fa; }
 
-/* ========== v1.80c: NEW CLASSIC MAP PORTAL CARDS ========== */
+/* ========== v1.81c: NEW CLASSIC MAP PORTAL CARDS ========== */
 .portal-card.biome-eva_sea { border-color: #2dd4bf; background: linear-gradient(135deg, rgba(8, 60, 80, 0.94), rgba(4, 28, 44, 0.96)); }
 .portal-card.biome-dragon_valley_6 { border-color: #c084fc; background: linear-gradient(135deg, rgba(62, 22, 70, 0.94), rgba(26, 8, 30, 0.96)); }
 
 
-/* ========== v1.80c: LINEAGE M DARK-GOLD TRANSLUCENT HUD ========== */
+/* ========== v1.81c: LINEAGE M DARK-GOLD TRANSLUCENT HUD ========== */
 #hudTopLeft {
   top: 8px; left: 8px; gap: 7px; padding: 5px 9px 5px 5px; border-radius: 6px;
   background: linear-gradient(180deg, rgba(28, 24, 20, 0.86), rgba(12, 10, 8, 0.88));
@@ -1734,6 +1734,11 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   #lwHotbar { bottom: 14px; }
 }
 #invModal .bag-cnt { left: auto; right: 3px; bottom: 1px; }
+
+/* ========== v1.81c: 召喚控制戒指 背包持有即生效 ========== */
+#mageSummonBar.sum-ring-focus { outline: 3px solid #fbbf24; outline-offset: 3px; box-shadow: 0 0 18px rgba(251,191,36,0.85); border-radius: 10px; animation: sumRingFocus 0.6s ease-in-out 3; }
+@keyframes sumRingFocus { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.45); } }
+.detail-leg.sum-ring-desc { color: #fde68a; border-color: rgba(251,191,36,0.55); }
 
 /* ===== Standalone web release: tablet fullscreen ===== */
 html, body, #sa-root { width: 100%; height: 100dvh; margin: 0; padding: 0; overflow: hidden; background: #0a080f; -webkit-user-select: none; user-select: none; touch-action: manipulation; }

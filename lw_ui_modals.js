@@ -2,7 +2,7 @@ var SLOT_KEYS = ["weapon", "helm", "armor", "amulet", "ring", "boots"];
 var SLOT_ICONS = { weapon: "⚔️", helm: "🪖", armor: "🛡️", amulet: "📿", ring: "💍", boots: "🥾" };
 var SLOT_LABELS = { weapon: "武器", helm: "頭盔", armor: "盔甲", amulet: "項鍊", ring: "戒指", boots: "長靴" };
 
-/* ========== v1.80c: CLASSIC LINEAGE CHARACTER CREATION (4 CLASSES + ID + 6 STATS) ========== */
+/* ========== v1.81c: CLASSIC LINEAGE CHARACTER CREATION (4 CLASSES + ID + 6 STATS) ========== */
 var CREATE_BONUS_TOTAL = 10;
 function ensureCharCreateState() {
   if (!G.charCreate) {
@@ -209,7 +209,7 @@ function continueSavedGame() {
   p.attrPts = save.attrPts || 0; p.attrs = save.attrs || p.attrs;
   if (typeof normalizePlayerAttrs === "function") normalizePlayerAttrs(p);
   p.gold = save.gold || 0; p.tickets = (save.tickets !== undefined ? save.tickets : 5);
-  // v1.80c: restore EXP boost (real-time countdown continues while offline)
+  // v1.81c: restore EXP boost (real-time countdown continues while offline)
   p.expBoostBag = { 20: 0, 50: 0, 80: 0 };
   if (save.expBoostBag) { p.expBoostBag[20] = save.expBoostBag[20] || 0; p.expBoostBag[50] = save.expBoostBag[50] || 0; p.expBoostBag[80] = save.expBoostBag[80] || 0; }
   p.expBuffPct = 0; p.expBuffEndsAt = 0; p._expBuffWasActive = false;
@@ -413,13 +413,13 @@ function closeAllModals() {
     var el = document.getElementById(ids[i]);
     if (el) { el.classList.remove("open"); el.style.display = ""; }
   }
-  // v1.80c: also close ANY other modal overlay (incl. dynamically created ones) so none can stay stuck open
+  // v1.81c: also close ANY other modal overlay (incl. dynamically created ones) so none can stay stuck open
   var all = document.querySelectorAll(".lw-modal.open");
   for (var j = 0; j < all.length; j++) { all[j].classList.remove("open"); all[j].style.display = ""; }
   if (G.mode === "modal") G.mode = "play";
 }
 
-/* v1.80c: called by every map transition — guarantees no modal / prompt remains open after teleporting */
+/* v1.81c: called by every map transition — guarantees no modal / prompt remains open after teleporting */
 function closeModalsForTransition() {
   closeAllModals();
   if (G.mode === "modal") G.mode = "play";
@@ -471,6 +471,7 @@ function sellJunkAndOffClass() {
   for (var i = 0; i < p.bag.length; i++) {
     var it = p.bag[i];
     normalizeItemClass(it);
+    if (typeof isSummonControlRingItem === "function" && isSummonControlRingItem(it)) { keep.push(it); continue; } // v1.81c: 一鍵賣裝 永不賣出召喚控制戒指
     var off = !canClassEquip(p.classId, it);
     var low = (it.rarity === "white" || it.rarity === "green") && !(it.enhance > 0);
     if (off || low) { sold++; gold += it.value; if (off) offN++; }
@@ -492,6 +493,7 @@ function sellOffClassOnly() {
   for (var i = 0; i < p.bag.length; i++) {
     var it = p.bag[i];
     normalizeItemClass(it);
+    if (typeof isSummonControlRingItem === "function" && isSummonControlRingItem(it)) { keep.push(it); continue; } // v1.81c
     if (!canClassEquip(p.classId, it)) { sold++; gold += it.value; }
     else keep.push(it);
   }
@@ -685,7 +687,13 @@ function renderInventoryModal() {
         t.appendChild(mkEl("div", "bag-ico", itemIcon(it)));
         if (off) t.appendChild(mkEl("div", "bag-lock", "🔒"));
         t.appendChild(mkEl("div", "bag-cls k-" + itemClassKey(it), classTagShort(it)));
-        t.onclick = function() { G.selectedInvSource = "bag"; G.selectedInvId = it.id; renderInventoryModal(); };
+        t.onclick = function() {
+          G.selectedInvSource = "bag"; G.selectedInvId = it.id; renderInventoryModal();
+          // v1.81c: tapping 召喚控制戒指 in the bag — stays in bag, shows it is already active
+          if (typeof isSummonControlRingItem === "function" && isSummonControlRingItem(it)) {
+            showToast(p.classId === "mage" ? "💍 召喚控制戒指已在背包內生效（免裝備）！可直接點擊召喚列召喚獨眼巨人／幻象眼球／死亡騎士" : "💍 召喚控制戒指放在道具內即生效（免裝備）");
+          }
+        };
         bagGrid.appendChild(t);
         shown++;
       })(p.bag[bi]);
@@ -753,6 +761,9 @@ function renderInventoryModal() {
   if (G.selectedInvSource === "bag") {
     det.appendChild(mkEl("div", "detail-sub", curEq ? ("對比目前裝備：" + (curEq.enhance > 0 ? "+" + curEq.enhance + " " : "") + curEq.name) : "目前此部位未裝備"));
   }
+  var selIsSumRing = typeof isSummonControlRingItem === "function" && isSummonControlRingItem(sel);
+  if (selIsSumRing) det.appendChild(mkEl("div", "detail-leg sum-ring-desc", "💍 放在道具內即生效（免裝備），法師可直接召喚獨眼巨人／幻象眼球／死亡騎士"));
+  else if (sel.specialDesc && sel.isSummonControlRing) det.appendChild(mkEl("div", "detail-leg", sel.specialDesc));
   if (sel.legEffect) det.appendChild(mkEl("div", "detail-leg", "★ 傳說特效：" + (sel.legEffect.name || "") + "：" + (sel.legEffect.desc || "")));
   if (selOff) det.appendChild(mkEl("div", "detail-leg", "🚫 職業不符：" + classTagLabel(sel) + "，" + CLASSES[p.classId].name + "無法穿戴，可出售換天幣"));
 
@@ -764,7 +775,13 @@ function renderInventoryModal() {
       lockBtn.onclick = function() { showToast(offClassToast(sel)); };
       actRow.appendChild(lockBtn);
     } else {
-      var eqBtn = mkEl("button", "btn-primary", "裝備");
+      if (selIsSumRing) {
+        var useRingBtn = mkEl("button", "btn-primary sum-ring-use", "💍 使用（免裝備）");
+        useRingBtn.type = "button";
+        useRingBtn.onclick = function() { activateSummonRingFromBag(); };
+        actRow.appendChild(useRingBtn);
+      }
+      var eqBtn = mkEl("button", selIsSumRing ? "btn-gold" : "btn-primary", selIsSumRing ? "裝備（可選）" : "裝備");
       eqBtn.onclick = function() {
         if (!canClassEquip(p.classId, sel)) { showToast(offClassToast(sel)); return; }
         var idx = p.bag.indexOf(sel);
@@ -1109,7 +1126,7 @@ function renderShopModal() {
   document.getElementById("shopGoldLabel").textContent = "持有天幣：🪙 " + p.gold + "   |   🎫 抽獎券：" + p.tickets;
   var list = document.getElementById("shopList");
   clearEl(list);
-  // v1.80c: Mall EXP boost treasures (top block)
+  // v1.81c: Mall EXP boost treasures (top block)
   if (typeof renderExpBoostShopSection === "function") renderExpBoostShopSection(list, p);
   var goods = [
     { name: "🧪 治療紅水 x5", desc: "恢復 50% 血量與 22% 魔力", price: 120, buy: function() { p.potions += 5; } },
@@ -1121,7 +1138,7 @@ function renderShopModal() {
     { name: "📜 對盔甲施法的卷軸 x1", desc: "強化防具（安定 +6）", price: 260, buy: function() { p.armScrolls += 1; } },
     { name: "✨ 祝福的武卷 x1", desc: "成功率 +15%，有機率一次 +2", price: 650, buy: function() { p.blessWepScrolls += 1; } },
     { name: "🎫 商城抽獎券 x1", desc: "可於💎商城抽取變身卡與傳說神裝", price: 350, buy: function() { p.tickets += 1; } },
-    { name: "💍 召喚控制戒指（法師神戒）", desc: "法師召喚上限 +1（可帶 3 隻）、召喚獸攻血 +35%！", price: 1200, buy: function() { receiveEquipment(createSummonControlRing(), true); } }
+    { name: "💍 召喚控制戒指（法師神戒）", desc: "背包持有召喚控制戒指即解鎖（免裝備）：放在道具內即生效，法師可直接召喚獨眼巨人／幻象眼球／死亡騎士；召喚獸攻血 +35%！", price: 1200, buy: function() { receiveEquipment(createSummonControlRing(), true); } }
   ];
   for (var i = 0; i < goods.length; i++) {
     (function(g) {
@@ -1196,7 +1213,7 @@ function renderShopModal() {
   }
   // Show equipment section (with class badges) at the top of the merchant list
   for (var rn = _equipNodes.length - 1; rn >= 0; rn--) list.insertBefore(_equipNodes[rn], list.firstChild);
-  // v1.80c: keep 商城寶物（經驗加成） pinned at the very top of the shop
+  // v1.81c: keep 商城寶物（經驗加成） pinned at the very top of the shop
   var _expSec = document.getElementById("expBoostShopSection");
   if (_expSec) {
     var _expSep = _expSec.nextElementSibling;
@@ -1456,7 +1473,7 @@ function openPortalModal() {
   var grid = document.getElementById("portalGrid");
   if (!grid) return;
   while (grid.firstChild) grid.removeChild(grid.firstChild);
-  // v1.80c: 城堡內殿 entry (castle lords only)
+  // v1.81c: 城堡內殿 entry (castle lords only)
   if (G.player && typeof isCastleLordPlayer === "function" && isCastleLordPlayer(G.player)) {
     var ihCard = mkEl("button", "portal-card inner-hall-card");
     ihCard.id = "btnPortalInnerHall";
@@ -1650,7 +1667,7 @@ function openSiegeSelectModal() {
   if (!grid || !G.player) return;
   clearEl(grid);
   var p = G.player;
-  // v1.80c: 城堡內殿 entry in the siege/castle modal (castle lords only)
+  // v1.81c: 城堡內殿 entry in the siege/castle modal (castle lords only)
   if (typeof isCastleLordPlayer === "function" && isCastleLordPlayer(p)) {
     var ihBtn = mkEl("button", "btn-primary inner-hall-entry-btn", "🏰 進入城堡內殿（管家・列隊士兵・總管領守衛出征）");
     ihBtn.id = "btnSiegeInnerHall";
@@ -1951,7 +1968,7 @@ window.openRebirthModal = openRebirthModal;
 })();
 
 
-/* ========== v1.80c: MALL EXP BOOST SHOP SECTION & BAG CONSUMABLES ========== */
+/* ========== v1.81c: MALL EXP BOOST SHOP SECTION & BAG CONSUMABLES ========== */
 function renderExpBoostShopSection(list, p) {
   var sec = mkEl("div", "exp-shop-section");
   sec.id = "expBoostShopSection";
@@ -2018,7 +2035,7 @@ function appendExpBoostBagTiles(bagGrid, p) {
   return n;
 }
 
-/* ========== v1.80c: LINEAGE M DARK-GOLD HUD BUFF ROW & BAG FOOTER ========== */
+/* ========== v1.81c: LINEAGE M DARK-GOLD HUD BUFF ROW & BAG FOOTER ========== */
 function lm179FmtShort(sec) {
   sec = Math.max(0, Math.ceil(sec));
   var m = Math.floor(sec / 60), s = sec % 60;
