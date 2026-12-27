@@ -2,7 +2,7 @@ var SLOT_KEYS = ["weapon", "helm", "armor", "amulet", "ring", "boots"];
 var SLOT_ICONS = { weapon: "⚔️", helm: "🪖", armor: "🛡️", amulet: "📿", ring: "💍", boots: "🥾" };
 var SLOT_LABELS = { weapon: "武器", helm: "頭盔", armor: "盔甲", amulet: "項鍊", ring: "戒指", boots: "長靴" };
 
-/* ========== v1.78c: CLASSIC LINEAGE CHARACTER CREATION (4 CLASSES + ID + 6 STATS) ========== */
+/* ========== v1.79c: CLASSIC LINEAGE CHARACTER CREATION (4 CLASSES + ID + 6 STATS) ========== */
 var CREATE_BONUS_TOTAL = 10;
 function ensureCharCreateState() {
   if (!G.charCreate) {
@@ -209,7 +209,7 @@ function continueSavedGame() {
   p.attrPts = save.attrPts || 0; p.attrs = save.attrs || p.attrs;
   if (typeof normalizePlayerAttrs === "function") normalizePlayerAttrs(p);
   p.gold = save.gold || 0; p.tickets = (save.tickets !== undefined ? save.tickets : 5);
-  // v1.78c: restore EXP boost (real-time countdown continues while offline)
+  // v1.79c: restore EXP boost (real-time countdown continues while offline)
   p.expBoostBag = { 20: 0, 50: 0, 80: 0 };
   if (save.expBoostBag) { p.expBoostBag[20] = save.expBoostBag[20] || 0; p.expBoostBag[50] = save.expBoostBag[50] || 0; p.expBoostBag[80] = save.expBoostBag[80] || 0; }
   p.expBuffPct = 0; p.expBuffEndsAt = 0; p._expBuffWasActive = false;
@@ -342,7 +342,7 @@ function syncHudNow() {
       ? ("EXP MAX • Lv.99 已滿級！可進行【" + (curRbE === 0 ? "🌟 1轉覺醒" : (curRbE === 1 ? "👑 2轉神話覺醒" : "🌌 3轉神界覺醒")) + "】")
       : "EXP MAX • 🌌 已達最高 3 轉創世圓滿境界";
   } else {
-    document.getElementById("expLabel").textContent = "EXP " + pctXp.toFixed(1) + "%  (" + p.xp + " / " + p.xpNext + ")";
+    document.getElementById("expLabel").textContent = "Exp " + pctXp.toFixed(4) + "%";
   }
 
   if (G.inVillage) {
@@ -489,7 +489,7 @@ function sellOffClassOnly() {
   renderShopModal(); syncHudNow(); saveGame();
 }
 
-var BAG_FILTERS = [["all", "全部"], ["weapon", "武器"], ["armor", "防具"], ["consum", "消耗品"]];
+var BAG_FILTERS = [["all", "全部"], ["equip", "裝備"], ["consum", "消耗"], ["other", "其他"]];
 
 function renderInventoryModal() {
   var p = G.player, d = p.derived;
@@ -639,8 +639,8 @@ function renderInventoryModal() {
   var bagGrid = document.getElementById("bagGrid");
   clearEl(bagGrid);
   var shown = 0;
-  if (G.bagFilter === "consum" || G.bagFilter === "all") shown += appendExpBoostBagTiles(bagGrid, p);
-  if (G.bagFilter === "consum") {
+  if (G.bagFilter === "consum" || G.bagFilter === "other" || G.bagFilter === "all") shown += appendExpBoostBagTiles(bagGrid, p);
+  if (G.bagFilter === "consum" || G.bagFilter === "other") {
     var cons = [
       ["🧪", "紅水", p.potions], ["💚", "綠水", p.greenPots], ["🔥", "勇水", p.bravePots],
       ["📜", "武卷", p.wepScrolls], ["📜", "防卷", p.armScrolls], ["✨", "祝武", p.blessWepScrolls],
@@ -648,7 +648,6 @@ function renderInventoryModal() {
     ];
     for (var ci = 0; ci < cons.length; ci++) {
       (function(cn) {
-        var bEnhCls = (it.enhance || 0) >= 12 ? " enh-rainbow" : ((it.enhance || 0) >= 7 ? (" enh-tier-" + it.enhance) : "");
       var t = mkEl("div", "bag-tile r-white" + (G.selectedInvSource === "consum" && G.selectedInvId === cn[1] ? " selected" : ""));
         t.title = cn[1] + " x" + cn[2];
         t.appendChild(mkEl("div", "bag-ico", cn[0]));
@@ -1097,7 +1096,7 @@ function renderShopModal() {
   document.getElementById("shopGoldLabel").textContent = "持有天幣：🪙 " + p.gold + "   |   🎫 抽獎券：" + p.tickets;
   var list = document.getElementById("shopList");
   clearEl(list);
-  // v1.78c: Mall EXP boost treasures (top block)
+  // v1.79c: Mall EXP boost treasures (top block)
   if (typeof renderExpBoostShopSection === "function") renderExpBoostShopSection(list, p);
   var goods = [
     { name: "🧪 治療紅水 x5", desc: "恢復 50% 血量與 22% 魔力", price: 120, buy: function() { p.potions += 5; } },
@@ -1184,7 +1183,7 @@ function renderShopModal() {
   }
   // Show equipment section (with class badges) at the top of the merchant list
   for (var rn = _equipNodes.length - 1; rn >= 0; rn--) list.insertBefore(_equipNodes[rn], list.firstChild);
-  // v1.78c: keep 商城寶物（經驗加成） pinned at the very top of the shop
+  // v1.79c: keep 商城寶物（經驗加成） pinned at the very top of the shop
   var _expSec = document.getElementById("expBoostShopSection");
   if (_expSec) {
     var _expSep = _expSec.nextElementSibling;
@@ -1444,7 +1443,7 @@ function openPortalModal() {
   var grid = document.getElementById("portalGrid");
   if (!grid) return;
   while (grid.firstChild) grid.removeChild(grid.firstChild);
-  // v1.78c: 城堡內殿 entry (castle lords only)
+  // v1.79c: 城堡內殿 entry (castle lords only)
   if (G.player && typeof isCastleLordPlayer === "function" && isCastleLordPlayer(G.player)) {
     var ihCard = mkEl("button", "portal-card inner-hall-card");
     ihCard.id = "btnPortalInnerHall";
@@ -1638,7 +1637,7 @@ function openSiegeSelectModal() {
   if (!grid || !G.player) return;
   clearEl(grid);
   var p = G.player;
-  // v1.78c: 城堡內殿 entry in the siege/castle modal (castle lords only)
+  // v1.79c: 城堡內殿 entry in the siege/castle modal (castle lords only)
   if (typeof isCastleLordPlayer === "function" && isCastleLordPlayer(p)) {
     var ihBtn = mkEl("button", "btn-primary inner-hall-entry-btn", "🏰 進入城堡內殿（管家・列隊士兵・總管領守衛出征）");
     ihBtn.id = "btnSiegeInnerHall";
@@ -1939,7 +1938,7 @@ window.openRebirthModal = openRebirthModal;
 })();
 
 
-/* ========== v1.78c: MALL EXP BOOST SHOP SECTION & BAG CONSUMABLES ========== */
+/* ========== v1.79c: MALL EXP BOOST SHOP SECTION & BAG CONSUMABLES ========== */
 function renderExpBoostShopSection(list, p) {
   var sec = mkEl("div", "exp-shop-section");
   sec.id = "expBoostShopSection";
@@ -2004,4 +2003,107 @@ function appendExpBoostBagTiles(bagGrid, p) {
     })(EXP_BOOST_ITEMS[i]);
   }
   return n;
+}
+
+/* ========== v1.79c: LINEAGE M DARK-GOLD HUD BUFF ROW & BAG FOOTER ========== */
+function lm179FmtShort(sec) {
+  sec = Math.max(0, Math.ceil(sec));
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return m > 0 ? (m + ":" + (s < 10 ? "0" : "") + s) : (s + "s");
+}
+function lm179SyncBuffRow() {
+  var layer = document.getElementById("hudLayer");
+  var p = G.player;
+  if (!layer || !p) return;
+  var row = document.getElementById("lmBuffRow");
+  if (!row) {
+    row = document.createElement("div");
+    row.id = "lmBuffRow";
+    layer.appendChild(row);
+  }
+  var items = [];
+  var expRem = (typeof expBoostRemaining === "function") ? expBoostRemaining(p) : 0;
+  if (expRem > 0) items.push(["⚡", "EXP+" + p.expBuffPct + "%", lm179FmtShort(expRem), "exp"]);
+  if (p.greenTimer > 0) items.push(["💚", "綠水", lm179FmtShort(p.greenTimer), "green"]);
+  if (p.braveTimer > 0) items.push(["🔥", "勇水", lm179FmtShort(p.braveTimer), "brave"]);
+  if (p.hasteTimer > 0) items.push(["💨", "加速", lm179FmtShort(p.hasteTimer), "haste"]);
+  if (p.warcryTimer > 0) items.push(["📣", "戰吼", lm179FmtShort(p.warcryTimer), "warcry"]);
+  if (p.royalAuraTimer > 0) items.push(["👑", "王者", lm179FmtShort(p.royalAuraTimer), "royal"]);
+  if (p.morphId && typeof getMorphById === "function") {
+    var mo = getMorphById(p.morphId);
+    if (mo) items.push(["🎭", mo.name.length > 4 ? mo.name.slice(0, 4) : mo.name, "", "morph"]);
+  }
+  if (typeof isCastleLordPlayer === "function" && isCastleLordPlayer(p)) items.push(["🏰", "城主", "", "lord"]);
+  if (G.autoHunt) items.push(["⚔️", "AUTO", "", "auto"]);
+  var sig = items.map(function(it) { return it.join("|"); }).join(";");
+  if (row.getAttribute("data-sig") !== sig) {
+    row.setAttribute("data-sig", sig);
+    while (row.firstChild) row.removeChild(row.firstChild);
+    for (var i = 0; i < items.length; i++) {
+      var d = document.createElement("div");
+      d.className = "lm-buff lm-buff-" + items[i][3];
+      d.title = items[i][1];
+      var ic = document.createElement("span"); ic.className = "lm-buff-ico"; ic.textContent = items[i][0];
+      var nm = document.createElement("span"); nm.className = "lm-buff-nm"; nm.textContent = items[i][1];
+      d.appendChild(ic); d.appendChild(nm);
+      if (items[i][2]) { var cd = document.createElement("span"); cd.className = "lm-buff-cd"; cd.textContent = items[i][2]; d.appendChild(cd); }
+      row.appendChild(d);
+    }
+    row.style.display = items.length ? "flex" : "none";
+  }
+  // anchor under the top-left hero frame
+  var tl = document.getElementById("hudTopLeft");
+  if (tl) {
+    var lr = layer.getBoundingClientRect(), tr = tl.getBoundingClientRect();
+    row.style.left = Math.round(tr.left - lr.left) + "px";
+    row.style.top = Math.round(tr.bottom - lr.top + 5) + "px";
+    row.style.maxWidth = Math.max(220, Math.round(tr.width + 40)) + "px";
+  }
+}
+function lm179SyncBagFooter() {
+  var modal = document.getElementById("invModal");
+  var p = G.player;
+  if (!modal || !p) return;
+  var card = modal.querySelector(".lw-modal-card");
+  if (!card) return;
+  var ft = document.getElementById("lmBagFooter");
+  if (!ft) {
+    ft = document.createElement("div");
+    ft.id = "lmBagFooter";
+    var gEl = mkEl("span", "lm-bag-gold", ""); gEl.id = "lmBagGold";
+    var sEl = mkEl("span", "lm-bag-slots", ""); sEl.id = "lmBagSlots";
+    var sortB = mkEl("button", "lm-bag-btn", "⇅ 整理"); sortB.id = "lmBagSort"; sortB.type = "button"; sortB.title = "整理背包（依品質排序）";
+    var autoB = mkEl("button", "lm-bag-btn", "自動"); autoB.id = "lmBagAuto"; autoB.type = "button"; autoB.title = "撿裝自動換穿";
+    ft.appendChild(gEl); ft.appendChild(sEl); ft.appendChild(sortB); ft.appendChild(autoB);
+    card.appendChild(ft);
+    document.getElementById("lmBagSort").onclick = function() {
+      var order = { purple: 0, red: 1, blue: 2, green: 3, white: 4 };
+      p.bag.sort(function(a, b) {
+        var ra = order[a.rarity] === undefined ? 9 : order[a.rarity], rb = order[b.rarity] === undefined ? 9 : order[b.rarity];
+        if (ra !== rb) return ra - rb;
+        return (b.enhance || 0) - (a.enhance || 0);
+      });
+      if (typeof AudioEngine !== "undefined") AudioEngine.sfx("coin");
+      renderInventoryModal(); saveGame();
+    };
+    document.getElementById("lmBagAuto").onclick = function() { G.autoEquip = !G.autoEquip; renderInventoryModal(); saveGame(); };
+  }
+  document.getElementById("lmBagGold").textContent = "🪙 " + Number(p.gold || 0).toLocaleString("en-US");
+  document.getElementById("lmBagSlots").textContent = "🎒 " + p.bag.length + "/" + MAX_BAG_SLOTS;
+  var ab = document.getElementById("lmBagAuto");
+  ab.textContent = G.autoEquip ? "✅ 自動換裝" : "⬜ 自動換裝";
+  ab.classList.toggle("on", !!G.autoEquip);
+  var hdr = modal.querySelector(".modal-hdr h2");
+  if (hdr && hdr.textContent !== "🎒 背包") hdr.textContent = "🎒 背包";
+}
+if (!window.__lm179Ticker) {
+  window.__lm179Ticker = setInterval(function() {
+    try {
+      var ts = document.getElementById("titleScreen");
+      if (G.mode === "title" || (ts && ts.style.display !== "none")) { var r0 = document.getElementById("lmBuffRow"); if (r0) r0.style.display = "none"; return; }
+      lm179SyncBuffRow();
+      var im = document.getElementById("invModal");
+      if (im && im.classList.contains("open")) lm179SyncBagFooter();
+    } catch (e) {}
+  }, 250);
 }
