@@ -2,30 +2,30 @@ var SLOT_KEYS = ["weapon", "helm", "armor", "amulet", "ring", "boots"];
 var SLOT_ICONS = { weapon: "⚔️", helm: "🪖", armor: "🛡️", amulet: "📿", ring: "💍", boots: "🥾" };
 var SLOT_LABELS = { weapon: "武器", helm: "頭盔", armor: "盔甲", amulet: "項鍊", ring: "戒指", boots: "長靴" };
 
-/* ========== v1.76c: CLASSIC LINEAGE CHARACTER CREATION (4 CLASSES + ID + 5 STATS) ========== */
+/* ========== v1.77c: CLASSIC LINEAGE CHARACTER CREATION (4 CLASSES + ID + 6 STATS) ========== */
 var CREATE_BONUS_TOTAL = 10;
 function ensureCharCreateState() {
   if (!G.charCreate) {
     G.charCreate = {
       name: "",
-      alloc: { str: 0, int: 0, dex: 0, wis: 0, cha: 0 },
+      alloc: { str: 0, con: 0, int: 0, dex: 0, wis: 0, cha: 0 },
       lastClass: G.selectedClass
     };
   }
   if (G.charCreate.lastClass !== G.selectedClass) {
-    G.charCreate.alloc = { str: 0, int: 0, dex: 0, wis: 0, cha: 0 };
+    G.charCreate.alloc = { str: 0, con: 0, int: 0, dex: 0, wis: 0, cha: 0 };
     G.charCreate.lastClass = G.selectedClass;
   }
   return G.charCreate;
 }
 function getCreateSpentPts() {
   var cc = ensureCharCreateState();
-  return (cc.alloc.str || 0) + (cc.alloc.int || 0) + (cc.alloc.dex || 0) + (cc.alloc.wis || 0) + (cc.alloc.cha || 0);
+  return (cc.alloc.str || 0) + (cc.alloc.con || 0) + (cc.alloc.int || 0) + (cc.alloc.dex || 0) + (cc.alloc.wis || 0) + (cc.alloc.cha || 0);
 }
 function rollCreateStats() {
   var cc = ensureCharCreateState();
-  var keys = ["str", "int", "dex", "wis", "cha"];
-  cc.alloc = { str: 0, int: 0, dex: 0, wis: 0, cha: 0 };
+  var keys = ["str", "con", "int", "dex", "wis", "cha"];
+  cc.alloc = { str: 0, con: 0, int: 0, dex: 0, wis: 0, cha: 0 };
   for (var i = 0; i < CREATE_BONUS_TOTAL; i++) {
     var k = keys[Math.floor(Math.random() * keys.length)];
     cc.alloc[k]++;
@@ -61,10 +61,11 @@ function renderCharCreatePanel() {
   clearEl(grid);
   var meta = (typeof STAT_META !== "undefined") ? STAT_META : [
     { key: "str", label: "力量 STR", short: "力量", desc: "近戰物攻 / 血量" },
-    { key: "int", label: "智力 INT", short: "智力", desc: "技能魔攻 / 暴擊" },
+    { key: "con", label: "體質 CON", short: "體質", desc: "最大HP・回血・減傷" },
     { key: "dex", label: "敏捷 DEX", short: "敏捷", desc: "遠程 / AC / 暴擊" },
+    { key: "int", label: "智力 INT", short: "智力", desc: "技能魔攻 / 暴擊" },
     { key: "wis", label: "精神 WIS", short: "精神", desc: "MP / 回魔 / 抗性" },
-    { key: "cha", label: "魅力 CHA", short: "魅力", desc: "親衛守衛召喚" }
+    { key: "cha", label: "魅力 CHA", short: "魅力", desc: "召喚物上限(2~5)・城主守衛上限(3~6)" }
   ];
   for (var i = 0; i < meta.length; i++) {
     (function(m) {
@@ -172,6 +173,7 @@ function startNewGame() {
   var cls = CLASSES[G.selectedClass] || CLASSES.knight;
   var finalAttrs = {
     str: (cls.baseStats.str || 10) + (cc.alloc.str || 0),
+    con: (cls.baseStats.con || 12) + (cc.alloc.con || 0),
     int: (cls.baseStats.int || 10) + (cc.alloc.int || 0),
     dex: (cls.baseStats.dex || 10) + (cc.alloc.dex || 0),
     wis: (cls.baseStats.wis || 10) + (cc.alloc.wis || 0),
@@ -207,7 +209,7 @@ function continueSavedGame() {
   p.attrPts = save.attrPts || 0; p.attrs = save.attrs || p.attrs;
   if (typeof normalizePlayerAttrs === "function") normalizePlayerAttrs(p);
   p.gold = save.gold || 0; p.tickets = (save.tickets !== undefined ? save.tickets : 5);
-  // v1.76c: restore EXP boost (real-time countdown continues while offline)
+  // v1.77c: restore EXP boost (real-time countdown continues while offline)
   p.expBoostBag = { 20: 0, 50: 0, 80: 0 };
   if (save.expBoostBag) { p.expBoostBag[20] = save.expBoostBag[20] || 0; p.expBoostBag[50] = save.expBoostBag[50] || 0; p.expBoostBag[80] = save.expBoostBag[80] || 0; }
   p.expBuffPct = 0; p.expBuffEndsAt = 0; p._expBuffWasActive = false;
@@ -236,6 +238,7 @@ function continueSavedGame() {
     p.conqueredCastles.orc_siege = true;
   }
   p.activeGuardType = save.activeGuardType || null;
+  p.castleTaxReadyAt = save.castleTaxReadyAt || 0;
   p.unlockedMorphs = save.unlockedMorphs || ["m_apprentice"];
   p.floorNum = save.floorNum || 1;
   p.equip = save.equip || p.equip;
@@ -344,7 +347,7 @@ function syncHudNow() {
 
   if (G.inVillage) {
     var flElV = document.getElementById("floorLabel");
-    if (flElV) flElV.textContent = "🏰 銀騎士村莊（安全區）";
+    if (flElV) flElV.textContent = G.inInnerHall ? "🏰 城堡內殿（城主安全區）" : "🏰 銀騎士村莊（安全區）";
   } else if (G.floor) {
     var flEl = document.getElementById("floorLabel");
   if (flEl && G.floor && G.floor.cfg) {
@@ -594,11 +597,19 @@ function renderInventoryModal() {
   hdr.appendChild(ptsB);
   attrBox.appendChild(hdr);
   if (typeof normalizePlayerAttrs === "function") normalizePlayerAttrs(p);
-  var attrs = [["str", "力量 STR"], ["int", "智力 INT"], ["dex", "敏捷 DEX"], ["wis", "精神 WIS"], ["cha", "魅力 CHA"]];
+  var attrs = [["str", "力量 STR"], ["con", "體質 CON"], ["dex", "敏捷 DEX"], ["int", "智力 INT"], ["wis", "精神 WIS"], ["cha", "魅力 CHA"]];
   for (var ai = 0; ai < attrs.length; ai++) {
     (function(ak, albl) {
       var ar = mkEl("div", "stat-row");
-      ar.appendChild(mkEl("span", "", albl + "：" + p.attrs[ak]));
+      var aSp = mkEl("span", "", albl + "：" + p.attrs[ak]);
+      if (ak === "con") aSp.title = "最大HP・回血・減傷";
+      if (ak === "cha") {
+        aSp.title = "召喚物上限(2~5)・城主守衛上限(3~6)";
+        var chaHint = mkEl("small", "attr-cha-hint", "召喚物上限 " + (typeof getMaxSummons === "function" && G.player.classId === "mage" ? getMaxSummons(p) + "" : "2~5") + "・城主守衛上限 " + (typeof getMaxCastleGuards === "function" ? getMaxCastleGuards(p) : 3));
+        chaHint.style.cssText = "display:block;font-size:10px;color:#d6c7a1;";
+        aSp.appendChild(chaHint);
+      }
+      ar.appendChild(aSp);
       var btn = mkEl("button", "attr-btn", "+1");
       btn.disabled = p.attrPts <= 0;
       btn.onclick = function() {
@@ -1086,7 +1097,7 @@ function renderShopModal() {
   document.getElementById("shopGoldLabel").textContent = "持有天幣：🪙 " + p.gold + "   |   🎫 抽獎券：" + p.tickets;
   var list = document.getElementById("shopList");
   clearEl(list);
-  // v1.76c: Mall EXP boost treasures (top block)
+  // v1.77c: Mall EXP boost treasures (top block)
   if (typeof renderExpBoostShopSection === "function") renderExpBoostShopSection(list, p);
   var goods = [
     { name: "🧪 治療紅水 x5", desc: "恢復 50% 血量與 22% 魔力", price: 120, buy: function() { p.potions += 5; } },
@@ -1173,7 +1184,7 @@ function renderShopModal() {
   }
   // Show equipment section (with class badges) at the top of the merchant list
   for (var rn = _equipNodes.length - 1; rn >= 0; rn--) list.insertBefore(_equipNodes[rn], list.firstChild);
-  // v1.76c: keep 商城寶物（經驗加成） pinned at the very top of the shop
+  // v1.77c: keep 商城寶物（經驗加成） pinned at the very top of the shop
   var _expSec = document.getElementById("expBoostShopSection");
   if (_expSec) {
     var _expSep = _expSec.nextElementSibling;
@@ -1426,17 +1437,29 @@ function loop(ts) {
 rafId = requestAnimationFrame(loop);
 
 /* ========== v10: VILLAGE PORTAL MODAL, FREE TOWN RETURN & QUEST CLICK ========== */
+var portalOpenedAt = 0;
 function openPortalModal() {
+  portalOpenedAt = Date.now();
   openModal("portalModal");
   var grid = document.getElementById("portalGrid");
   if (!grid) return;
   while (grid.firstChild) grid.removeChild(grid.firstChild);
+  // v1.77c: 城堡內殿 entry (castle lords only)
+  if (G.player && typeof isCastleLordPlayer === "function" && isCastleLordPlayer(G.player)) {
+    var ihCard = mkEl("button", "portal-card inner-hall-card");
+    ihCard.id = "btnPortalInnerHall";
+    ihCard.type = "button";
+    ihCard.appendChild(mkEl("div", "pf-title", "🏰 城堡內殿（城主專屬安全區）"));
+    ihCard.appendChild(mkEl("div", "pf-sub", "👑 黃金王座・列隊士兵・🎩 內殿管家（休憩／稅收／補給）・⚔️ 城堡總管（領取城堡守衛出征打怪）"));
+    ihCard.onclick = function() { if (Date.now() - portalOpenedAt < 450) return; closeAllModals(); G.mode = "play"; enterInnerHall(); };
+    grid.appendChild(ihCard);
+  }
 
   var siegeCard = mkEl("button", "portal-card siege-featured");
   siegeCard.type = "button";
   siegeCard.appendChild(mkEl("div", "pf-title", "🏰 妖堡攻城戰（妖魔城堡攻城戰） — 隨時開打！"));
   siegeCard.appendChild(mkEl("div", "pf-sub", "⚔️ 3階段熱血攻城：攻破妖堡大城門 → 摧毀守護塔 → 擊敗城主・巴蘭卡奪取【👑 妖堡王冠】！ 🎁 獎勵：+15,000天幣 + 10抽獎券 + 祝福武防卷×2 + 稱號【👑 妖堡城主】"));
-  siegeCard.onclick = function() {
+  siegeCard.onclick = function() { if (Date.now() - portalOpenedAt < 450) return;
     closeAllModals();
     enterOrcSiege();
   };
@@ -1454,7 +1477,7 @@ function openPortalModal() {
     tLockCard.type = "button";
     tLockCard.appendChild(mkEl("div", "pf-title", "🏛️ 天梯神殿 1–100 樓（神聖金白星穹神殿）　🔒 需達 3 轉解鎖"));
     tLockCard.appendChild(mkEl("div", "pf-sub", "☠ 每 10 樓鎮守專屬史詩 BOSS（10F 天梯守門巨神 ～ 100F 👑 創世天梯神王）• 完成【🌌 3轉神界覺醒】後解鎖！"));
-    tLockCard.onclick = function() {
+    tLockCard.onclick = function() { if (Date.now() - portalOpenedAt < 450) return;
       showToast("🔒【天梯神殿 1–100 樓】需達 3 轉解鎖！請先練至 2轉 Lv.99 完成 3轉神界覺醒。");
     };
     tBox.appendChild(tLockCard);
@@ -1464,7 +1487,7 @@ function openPortalModal() {
     var contTBtn = mkEl("button", "temple-continue-btn", "⚡ 繼續挑戰第 " + pMaxTf + " 樓");
     contTBtn.id = "btnTempleContinue";
     contTBtn.type = "button";
-    contTBtn.onclick = function() {
+    contTBtn.onclick = function() { if (Date.now() - portalOpenedAt < 450) return;
       closeAllModals();
       enterTempleFloor(pMaxTf);
     };
@@ -1482,7 +1505,7 @@ function openPortalModal() {
         jBtn.setAttribute("data-temple-floor", String(jf));
         jBtn.textContent = isJB ? ("☠️ " + jf + "F") : ("🏛️ " + jf + "F");
         if (bMetaJ) jBtn.title = jf + "樓 BOSS：" + bMetaJ.name;
-        jBtn.onclick = function() {
+        jBtn.onclick = function() { if (Date.now() - portalOpenedAt < 450) return;
           closeAllModals();
           enterTempleFloor(jf);
         };
@@ -1506,7 +1529,7 @@ function openPortalModal() {
       card.setAttribute("data-map-id", mid);
       card.appendChild(mkEl("div", "pf-title", m.icon + " " + m.name + "（" + m.subtitle + "）" + (isLocked ? "　🔒 需達 2 轉解鎖" : "")));
       card.appendChild(mkEl("div", "pf-sub", "☠ 首領：" + m.boss.name + "　•　2轉高階區（推薦 2轉 Lv." + m.recLv + "）"));
-      card.onclick = function() {
+      card.onclick = function() { if (Date.now() - portalOpenedAt < 450) return;
         if (isLocked) {
           showToast("🔒【" + m.name + "】需達 2 轉解鎖！請先練至 Lv.99 完成 2轉神話覺醒。");
           return;
@@ -1529,7 +1552,7 @@ function openPortalModal() {
       card.type = "button";
       card.appendChild(mkEl("div", "pf-title", m.icon + " " + m.name + "（" + m.subtitle + "）"));
       card.appendChild(mkEl("div", "pf-sub", "☠ 首領：" + m.boss.name + "　•　推薦 Lv." + m.recLv));
-      card.onclick = function() {
+      card.onclick = function() { if (Date.now() - portalOpenedAt < 450) return;
         closeAllModals();
         enterMap(mid);
       };
@@ -1547,7 +1570,7 @@ function openPortalModal() {
       card.type = "button";
       card.appendChild(mkEl("div", "pf-title", "第 " + flNum + " 層 • " + fCfg.name));
       card.appendChild(mkEl("div", "pf-sub", "☠ 首領：" + ((fCfg.boss && fCfg.boss.name) || "深淵魔王") + "　•　推薦 Lv." + ((flNum - 1) * 3 + 1)));
-      card.onclick = function() {
+      card.onclick = function() { if (Date.now() - portalOpenedAt < 450) return;
         closeAllModals();
         enterFloor(flNum);
         showToast("🌀 已傳送至第 " + flNum + " 層 • " + fCfg.name + "！");
@@ -1572,6 +1595,7 @@ function openPortalModal() {
   if (cp) {
     var origCp = cp.onclick;
     cp.onclick = function() {
+      if (G.inInnerHall && cp._innerHallNpc) { interactInnerHallNpc(cp._innerHallNpc); return; }
       if (cp._villageNpc) { interactVillageNpc(cp._villageNpc); return; }
       if (origCp) origCp();
     };
@@ -1614,6 +1638,14 @@ function openSiegeSelectModal() {
   if (!grid || !G.player) return;
   clearEl(grid);
   var p = G.player;
+  // v1.77c: 城堡內殿 entry in the siege/castle modal (castle lords only)
+  if (typeof isCastleLordPlayer === "function" && isCastleLordPlayer(p)) {
+    var ihBtn = mkEl("button", "btn-primary inner-hall-entry-btn", "🏰 進入城堡內殿（管家・列隊士兵・總管領守衛出征）");
+    ihBtn.id = "btnSiegeInnerHall";
+    ihBtn.type = "button";
+    ihBtn.onclick = function() { closeAllModals(); G.mode = "play"; enterInnerHall(); };
+    grid.appendChild(ihBtn);
+  }
   var conq = p.conqueredCastles || {};
   var order = ["orc_siege", "giran_siege", "heine_siege"];
   for (var i = 0; i < order.length; i++) {
@@ -1907,7 +1939,7 @@ window.openRebirthModal = openRebirthModal;
 })();
 
 
-/* ========== v1.76c: MALL EXP BOOST SHOP SECTION & BAG CONSUMABLES ========== */
+/* ========== v1.77c: MALL EXP BOOST SHOP SECTION & BAG CONSUMABLES ========== */
 function renderExpBoostShopSection(list, p) {
   var sec = mkEl("div", "exp-shop-section");
   sec.id = "expBoostShopSection";
