@@ -1343,7 +1343,7 @@ function createSummonControlRing() {
     enhance: 0,
     isSummonControlRing: true,
     allowedClasses: ["knight", "elf", "mage", "royal"],
-    specialDesc: "✨ 法師召喚上限 +1（可帶 3 隻）、召喚獸攻血 +35%！",
+    specialDesc: "💍 放在道具內即生效（免裝備），法師可直接召喚獨眼巨人／幻象眼球／死亡騎士；召喚獸攻血 +35%！",
     stats: { def: 8, hp: 90, int: 10, atk: 12, crit: 5 },
     score: 215
   };
