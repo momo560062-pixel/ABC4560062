@@ -689,7 +689,10 @@ var WORLD_MAPS = {
     monsters: [
       { id: "skeleton", name: "骷髏警衛", hp: 108, atk: 19, spd: 112, radius: 17, ranged: false, color: "#9ad8ff", xp: 48, gold: 56 },
       { id: "cultist",  name: "怨靈祭司", hp: 118, atk: 24, spd: 94,  radius: 17, ranged: true, projColor: "#38bdf8", xp: 58, gold: 68 },
-      { id: "zombie",   name: "暗黑食屍鬼", hp: 148, atk: 22, spd: 88, radius: 18, ranged: false, color: "#4ea8c8", xp: 54, gold: 62 }
+      { id: "zombie",   name: "暗黑食屍鬼", hp: 148, atk: 22, spd: 88, radius: 18, ranged: false, color: "#4ea8c8", xp: 54, gold: 62 },
+      { id: "skeleton", name: "卡司特",   look: "kast",     hp: 112, atk: 21, spd: 116, radius: 16, ranged: false, color: "#d6a15c", xp: 52, gold: 60 },
+      { id: "zombie",   name: "卡司特王", look: "kastking", hp: 300, atk: 34, spd: 108, radius: 22, ranged: false, color: "#fbbf24", xp: 180, gold: 260, miniBoss: true },
+      { id: "cultist",  name: "多眼怪",   look: "multieye", hp: 104, atk: 26, spd: 92,  radius: 18, ranged: true, projColor: "#c084fc", atkStyle: "beam", xp: 64, gold: 76 }
     ],
     boss: { name: "死亡騎士", title: "古魯丁暗黑騎士", color: "#38bdf8", hp: 2100, atk: 46, spd: 124, radius: 38, style: "king" }
   },
@@ -701,7 +704,10 @@ var WORLD_MAPS = {
     monsters: [
       { id: "skeleton", name: "精靈守護者", hp: 126, atk: 24, spd: 118, radius: 17, ranged: false, color: "#86efac", xp: 62, gold: 74 },
       { id: "archer",   name: "黑暗精靈弓手", hp: 112, atk: 27, spd: 108, radius: 16, ranged: true, projColor: "#4ade80", xp: 68, gold: 80 },
-      { id: "zombie",   name: "森林樹妖", hp: 168, atk: 25, spd: 86, radius: 19, ranged: false, color: "#34d399", xp: 66, gold: 78 }
+      { id: "zombie",   name: "森林樹妖", hp: 168, atk: 25, spd: 86, radius: 19, ranged: false, color: "#34d399", xp: 66, gold: 78 },
+      { id: "skeleton", name: "卡司特",   look: "kast",     hp: 130, atk: 26, spd: 116, radius: 16, ranged: false, color: "#d6a15c", xp: 70, gold: 82 },
+      { id: "zombie",   name: "卡司特王", look: "kastking", hp: 340, atk: 40, spd: 108, radius: 22, ranged: false, color: "#fbbf24", xp: 220, gold: 320, miniBoss: true },
+      { id: "cultist",  name: "多眼怪",   look: "multieye", hp: 122, atk: 31, spd: 92,  radius: 18, ranged: true, projColor: "#c084fc", atkStyle: "beam", xp: 80, gold: 94 }
     ],
     boss: { name: "黑暗精靈王", title: "幽暗秘境君主", color: "#4ade80", hp: 2650, atk: 54, spd: 128, radius: 38, style: "bishop" }
   },
@@ -713,7 +719,9 @@ var WORLD_MAPS = {
     monsters: [
       { id: "cultist",  name: "黑長者", hp: 158, atk: 33, spd: 98, radius: 18, ranged: true, projColor: "#ff5a1f", xp: 88, gold: 108 },
       { id: "archer",   name: "飛龍魔將", hp: 146, atk: 35, spd: 116, radius: 18, ranged: true, projColor: "#ff8c2b", xp: 92, gold: 116 },
-      { id: "zombie",   name: "熔岩巨魔", hp: 215, atk: 32, spd: 90, radius: 20, ranged: false, color: "#ff6a28", xp: 90, gold: 112 }
+      { id: "zombie",   name: "熔岩巨魔", hp: 215, atk: 32, spd: 90, radius: 20, ranged: false, color: "#ff6a28", xp: 90, gold: 112 },
+      { id: "zombie",   name: "思克巴", look: "scarab", hp: 190, atk: 36, spd: 118, radius: 19, ranged: false, color: "#c084fc", xp: 104, gold: 126 },
+      { id: "skeleton", name: "阿魯巴", look: "aruba",  hp: 200, atk: 38, spd: 112, radius: 19, ranged: false, color: "#f59e0b", xp: 108, gold: 130 }
     ],
     boss: { name: "地龍・安塔瑞斯分身", title: "龍之谷終極霸主", color: "#ff4d1a", hp: 3800, atk: 68, spd: 132, radius: 44, style: "diablo" }
   },
@@ -751,6 +759,40 @@ var WORLD_MAPS = {
     ],
     boss: { name: "海音城主・水都大公", title: "水都古堡統治者", color: "#e0f2fe", hp: 4900, atk: 76, spd: 132, radius: 45, style: "bishop" }
   },
+  eva_sea: {
+    id: "eva_sea", num: 15, cacheKey: "biome_eva_sea", biome: "eva_sea",
+    icon: "🌊", name: "伊娃王國・海底地監", subtitle: "深海藍綠伊娃海底王國", recLv: 22, floorMult: 2.6,
+    floorA: "#0d3b4f", floorB: "#0a3044", wallTop: "#1b6a7a", wallFace: "#06202e", accent: "#2dd4bf",
+    torchColor: "cyan", ambient: "sea_bubbles",
+    monsters: [
+      { id: "zombie",   name: "蟹怪",   look: "crab",        hp: 190, atk: 34, spd: 92,  radius: 20, ranged: false, color: "#f97316", xp: 104, gold: 128 },
+      { id: "skeleton", name: "蝦怪",   look: "shrimp",      hp: 160, atk: 36, spd: 124, radius: 18, ranged: false, color: "#fb7185", xp: 100, gold: 122 },
+      { id: "cultist",  name: "燈籠魚", look: "angler",      hp: 150, atk: 38, spd: 100, radius: 18, ranged: true, projColor: "#fde047", xp: 108, gold: 130 },
+      { id: "skeleton", name: "半魚人", look: "fishman",     hp: 176, atk: 37, spd: 112, radius: 18, ranged: false, color: "#5eead4", xp: 106, gold: 126 },
+      { id: "cultist",  name: "人魚",   look: "mermaid",     hp: 146, atk: 40, spd: 104, radius: 17, ranged: true, projColor: "#67e8f9", xp: 112, gold: 136 },
+      { id: "zombie",   name: "巨大鱷魚", look: "croc",      hp: 260, atk: 42, spd: 96,  radius: 23, ranged: false, color: "#4d7c0f", xp: 124, gold: 150 },
+      { id: "cultist",  name: "水之精靈", look: "waterspirit", hp: 140, atk: 41, spd: 110, radius: 17, ranged: true, projColor: "#38bdf8", xp: 116, gold: 140 },
+      { id: "zombie",   name: "卡普",   look: "kapu",        hp: 210, atk: 36, spd: 90,  radius: 21, ranged: false, color: "#a3e635", xp: 110, gold: 134 },
+      { id: "archer",   name: "蛇髮女妖", look: "medusa",    hp: 168, atk: 44, spd: 108, radius: 18, ranged: true, projColor: "#a3e635", xp: 128, gold: 156 }
+    ],
+    boss: { name: "🌊 水龍・法利昂分身", title: "伊娃王國海底霸主", look: "seadragon", color: "#22d3ee", hp: 5200, atk: 82, spd: 130, radius: 46, style: "diablo" }
+  },
+  dragon_valley_6: {
+    id: "dragon_valley_6", num: 16, cacheKey: "biome_dragon6", biome: "dragon_valley_6",
+    icon: "🐉", name: "龍之谷地監6樓（龍6）", subtitle: "思克巴盤據的龍谷深層", recLv: 32, floorMult: 3.1,
+    floorA: "#2a1a22", floorB: "#1d1118", wallTop: "#4a2630", wallFace: "#120709", accent: "#f472b6",
+    torchColor: "lava", ambient: "embers",
+    monsters: [
+      { id: "zombie",   name: "思克巴",     look: "scarab",      hp: 250, atk: 48, spd: 118, radius: 19, ranged: false, color: "#c084fc", xp: 170, gold: 200 },
+      { id: "cultist",  name: "思克巴女皇", look: "scarabqueen", hp: 330, atk: 56, spd: 104, radius: 22, ranged: true, projColor: "#a855f7", atkStyle: "shadow", xp: 230, gold: 280 },
+      { id: "skeleton", name: "阿魯巴",     look: "aruba",       hp: 270, atk: 52, spd: 112, radius: 19, ranged: false, color: "#f59e0b", xp: 184, gold: 216 },
+      { id: "cultist",  name: "黑長者",     look: "elder",       hp: 230, atk: 58, spd: 96,  radius: 18, ranged: true, projColor: "#fde047", atkStyle: "lightning", xp: 196, gold: 230 },
+      { id: "archer",   name: "莫妮亞",     look: "monia",       hp: 240, atk: 54, spd: 120, radius: 18, ranged: true, projColor: "#fb7185", xp: 188, gold: 222 },
+      { id: "zombie",   name: "楊果理恩",   look: "yang",        hp: 340, atk: 55, spd: 94,  radius: 22, ranged: false, color: "#84cc16", xp: 206, gold: 244 },
+      { id: "skeleton", name: "龍骨戰士",   look: "bonewarrior", hp: 300, atk: 57, spd: 116, radius: 20, ranged: false, color: "#e7e5e4", xp: 214, gold: 252 }
+    ],
+    boss: { name: "🐉 思克巴女皇・深層霸主", title: "龍之谷地監6樓霸主", look: "scarabqueen", color: "#c084fc", hp: 7600, atk: 96, spd: 128, radius: 46, style: "bishop" }
+  },
   fire_dragon_lair: {
     id: "fire_dragon_lair", num: 12, cacheKey: "biome_fire_dragon", biome: "fire_dragon_lair", reqRebirth: 2,
     icon: "🌋", name: "火龍窟", subtitle: "赤紅熔岩深淵", recLv: 60, floorMult: 4.2,
@@ -759,7 +801,14 @@ var WORLD_MAPS = {
     monsters: [
       { id: "skeleton", name: "烈焰蜥蜴人", hp: 420, atk: 74, spd: 124, radius: 18, ranged: false, color: "#ff5a1f", xp: 340, gold: 420 },
       { id: "cultist",  name: "火龍親衛", hp: 460, atk: 84, spd: 118, radius: 19, ranged: true, projColor: "#ff3b14", xp: 380, gold: 470 },
-      { id: "zombie",   name: "熔岩魔像", hp: 620, atk: 80, spd: 96, radius: 22, ranged: false, color: "#fb923c", xp: 410, gold: 510 }
+      { id: "zombie",   name: "熔岩魔像", hp: 620, atk: 80, spd: 96, radius: 22, ranged: false, color: "#fb923c", xp: 410, gold: 510 },
+      { id: "zombie",   name: "火炎蛋",   look: "fireegg",    hp: 380, atk: 70, spd: 70,  radius: 18, ranged: false, color: "#fb923c", xp: 330, gold: 400 },
+      { id: "cultist",  name: "爆彈花",   look: "bombflower", hp: 400, atk: 88, spd: 80,  radius: 18, ranged: true, projColor: "#f97316", xp: 360, gold: 440 },
+      { id: "skeleton", name: "火蜥蜴",   look: "firelizard", hp: 440, atk: 78, spd: 126, radius: 18, ranged: false, color: "#ef4444", xp: 350, gold: 430 },
+      { id: "zombie",   name: "烈炎獸",   look: "flamebeast", hp: 560, atk: 86, spd: 112, radius: 22, ranged: false, color: "#ff5a1f", xp: 400, gold: 500 },
+      { id: "skeleton", name: "亞力安",   look: "arian",      hp: 500, atk: 90, spd: 120, radius: 19, ranged: false, color: "#fbbf24", xp: 420, gold: 520 },
+      { id: "cultist",  name: "伊弗利特", look: "ifrit",      hp: 540, atk: 98, spd: 108, radius: 21, ranged: true, projColor: "#ff3b14", xp: 460, gold: 560 },
+      { id: "archer",   name: "不死鳥",   look: "phoenix",    hp: 1500, atk: 120, spd: 130, radius: 28, ranged: true, projColor: "#fde047", miniBoss: true, xp: 1600, gold: 2200 }
     ],
     boss: { name: "🔥 烈焰火龍・巴拉卡斯分身", title: "火龍窟終極炎龍霸主", color: "#ff3b14", hp: 16500, atk: 145, spd: 138, radius: 46, style: "diablo" }
   },
