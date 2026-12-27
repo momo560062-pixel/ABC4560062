@@ -545,10 +545,11 @@ var RANDOM_PLAYER_IDS = [
 ];
 var STAT_META = [
   { key: "str", label: "力量 STR", short: "力量", desc: "近戰物攻 / 生命上限" },
-  { key: "int", label: "智力 INT", short: "智力", desc: "技能魔攻 / 法術暴擊" },
+  { key: "con", label: "體質 CON", short: "體質", desc: "最大HP・回血・減傷" },
   { key: "dex", label: "敏捷 DEX", short: "敏捷", desc: "遠程物攻 / AC防禦 / 暴擊" },
+  { key: "int", label: "智力 INT", short: "智力", desc: "技能魔攻 / 法術暴擊" },
   { key: "wis", label: "精神 WIS", short: "精神", desc: "MP上限 / 回魔 / 抗性" },
-  { key: "cha", label: "魅力 CHA", short: "魅力", desc: "親衛守衛召喚戰力 / ≥18增上限" }
+  { key: "cha", label: "魅力 CHA", short: "魅力", desc: "召喚物上限(2~5)・城主守衛上限(3~6)" }
 ];
 
 var CLASSES = {
@@ -558,7 +559,7 @@ var CLASSES = {
     title: "亞丁近戰重甲劍士",
     color: "#d94b34",
     accent: "#f4b956",
-    baseStats: { str: 18, int: 6, dex: 12, wis: 8, cha: 6 },
+    baseStats: { str: 18, con: 14, int: 6, dex: 12, wis: 8, cha: 6 },
     hpBase: 215, mpBase: 90, spd: 215, range: 76, atkCd: 0.38, melee: true,
     skills: [
       { id: "shockstun", name: "衝擊之暈", icon: "⚔️", mp: 18, cd: 3.5, desc: "重劍猛擊震暈前方敵群，造成 220% 高額物理爆發" },
@@ -572,7 +573,7 @@ var CLASSES = {
     title: "精靈神射手",
     color: "#43c478",
     accent: "#9bffc4",
-    baseStats: { str: 9, int: 11, dex: 18, wis: 10, cha: 8 },
+    baseStats: { str: 9, con: 12, int: 11, dex: 18, wis: 10, cha: 8 },
     hpBase: 165, mpBase: 125, spd: 228, range: 350, atkCd: 0.34, melee: false,
     skills: [
       { id: "triplearrow", name: "三重矢", icon: "🏹", mp: 16, cd: 2.2, desc: "瞬間連射三道附魔精靈光箭，貫穿並擊潰目標" },
@@ -586,7 +587,7 @@ var CLASSES = {
     title: "元素暗黑大魔導",
     color: "#5298f5",
     accent: "#b5e0ff",
-    baseStats: { str: 6, int: 19, dex: 10, wis: 14, cha: 9 },
+    baseStats: { str: 6, con: 12, int: 19, dex: 10, wis: 14, cha: 9 },
     hpBase: 145, mpBase: 165, spd: 212, range: 340, atkCd: 0.36, melee: false,
     skills: [
       { id: "calllightning", name: "極道落雷", icon: "⚡", mp: 18, cd: 2.5, desc: "召喚天雷在最多 5 名敵人間高速連鎖轟擊" },
@@ -600,7 +601,7 @@ var CLASSES = {
     title: "亞丁皇室血盟君主",
     color: "#eab308",
     accent: "#fef08a",
-    baseStats: { str: 14, int: 10, dex: 12, wis: 10, cha: 16 },
+    baseStats: { str: 14, con: 12, int: 10, dex: 12, wis: 10, cha: 16 },
     hpBase: 205, mpBase: 120, spd: 220, range: 86, atkCd: 0.37, melee: true,
     skills: [
       { id: "truetarget", name: "精準目標", icon: "🎯", mp: 18, cd: 3.2, desc: "皇室鎖定敵人降防破甲，降下金色十字光柱爆發傷害" },

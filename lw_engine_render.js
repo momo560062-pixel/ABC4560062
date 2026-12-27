@@ -482,9 +482,11 @@ function playerDisplayName(p) {
 function normalizePlayerAttrs(p) {
   if (!p) return;
   var cls = CLASSES[p.classId] || CLASSES.knight;
-  var bs = cls.baseStats || { str: 12, int: 10, dex: 12, wis: 10, cha: 10 };
-  if (!p.attrs) p.attrs = { str: bs.str, int: bs.int, dex: bs.dex, wis: bs.wis, cha: bs.cha };
+  var bs = cls.baseStats || { str: 12, con: 12, int: 10, dex: 12, wis: 10, cha: 10 };
+  if (!p.attrs) p.attrs = { str: bs.str, con: bs.con, int: bs.int, dex: bs.dex, wis: bs.wis, cha: bs.cha };
   if (typeof p.attrs.str !== "number") p.attrs.str = bs.str;
+  // v1.77c: 體質 CON — older saves have no attrs.con; fill with the class base CON
+  if (typeof p.attrs.con !== "number" || !isFinite(p.attrs.con) || p.attrs.con <= 0) p.attrs.con = (typeof bs.con === "number" ? bs.con : 12);
   if (typeof p.attrs.int !== "number") p.attrs.int = bs.int;
   if (typeof p.attrs.dex !== "number") p.attrs.dex = bs.dex;
   if (typeof p.attrs.wis !== "number") {
@@ -1019,7 +1021,7 @@ function drawHeroSprite(c, p, x, y) {
     c.restore();
   }
 
-  // Custom Player ID Nameplate (v1.76c)
+  // Custom Player ID Nameplate (v1.77c)
   {
     c.save();
     var pNameTxt = (p.classId === "royal" ? "👑 " : "") + playerDisplayName(p);
@@ -1378,6 +1380,7 @@ function createNewPlayer(classId, customName, customAttrs) {
     classId: cls.id, level: 1, xp: 0, xpNext: 100, attrPts: 0, rebirth: 0, useRebirthAppearance: true, maxTempleFloor: 1,
     attrs: {
       str: typeof srcA.str === "number" ? srcA.str : cls.baseStats.str,
+      con: typeof srcA.con === "number" ? srcA.con : cls.baseStats.con,
       int: typeof srcA.int === "number" ? srcA.int : cls.baseStats.int,
       dex: typeof srcA.dex === "number" ? srcA.dex : cls.baseStats.dex,
       wis: typeof srcA.wis === "number" ? srcA.wis : cls.baseStats.wis,
@@ -1409,6 +1412,12 @@ function createNewPlayer(classId, customName, customAttrs) {
   return p;
 }
 
+/* v1.77c: 體質 CON — natural HP regen per second = 0.6 + CON * 0.12 */
+function hpRegenPerSec(p) {
+  var con = (p && p.attrs && typeof p.attrs.con === "number" && isFinite(p.attrs.con)) ? p.attrs.con : 12;
+  return 0.6 + con * 0.12;
+}
+
 function recalcPlayerStats(p, fillVitals) {
   var cls = CLASSES[p.classId] || CLASSES.knight;
   var morph = p.morphId ? getMorphById(p.morphId) : null;
@@ -1429,10 +1438,15 @@ function recalcPlayerStats(p, fillVitals) {
       : (cls.id === "royal" ? (p.attrs.str * 0.72 + p.attrs.cha * 0.45) : p.attrs.int));
   var royalAuraMult = (p.royalAuraTimer > 0) ? 1.24 : 1.0;
   var siegeRoyalBonus = (cls.id === "royal" && G.floor && (G.floor.isCastleSiege || G.floor.isCastleDefense)) ? 1.15 : 1.0;
-  var maxHp = Math.round((cls.hpBase + p.attrs.str * 7 + p.attrs.wis * 5 + (p.level - 1) * 18 + eq.hp) * rbB.statMult);
+  // v1.77c: 體質 CON — each point above the class base CON grants +28 Max HP (base HP unchanged)
+  var conBaseV = (cls.baseStats && typeof cls.baseStats.con === "number") ? cls.baseStats.con : 12;
+  var conV = (typeof p.attrs.con === "number" && isFinite(p.attrs.con)) ? p.attrs.con : conBaseV;
+  var conHpBonus = Math.max(0, conV - conBaseV) * 28;
+  var conDefBonus = Math.floor(conV / 4);
+  var maxHp = Math.round((cls.hpBase + p.attrs.str * 7 + p.attrs.wis * 5 + conHpBonus + (p.level - 1) * 18 + eq.hp) * rbB.statMult);
   var maxMp = Math.round((cls.mpBase + p.attrs.wis * 9 + p.attrs.int * 3 + (p.level - 1) * 9) * rbB.statMult);
   var atk = Math.round((12 + mainStat * 2.3 + p.attrs.int * 0.35 + eq.atk + (morph ? morph.atkBonus : 0)) * rbB.statMult * royalAuraMult * siegeRoyalBonus);
-  var armor = Math.round((8 + p.attrs.dex * 0.75 + p.attrs.str * 0.35 + p.attrs.wis * 0.35 + eq.armor + (legs.frostShield ? 18 : 0) + (morph ? morph.acBonus * 3 : 0)) * rbB.statMult * siegeRoyalBonus);
+  var armor = Math.round((8 + p.attrs.dex * 0.75 + p.attrs.str * 0.35 + p.attrs.wis * 0.35 + conDefBonus + eq.armor + (legs.frostShield ? 18 : 0) + (morph ? morph.acBonus * 3 : 0)) * rbB.statMult * siegeRoyalBonus);
   var ac = -Math.round(10 + armor * 0.65 + (p.warcryTimer > 0 ? 15 : 0) + (p.royalAuraTimer > 0 ? 14 : 0));
   var crit = clamp(8 + p.attrs.dex * 0.55 + p.attrs.int * 0.25 + eq.crit + (rbB.critBonus || 0) + (p.royalAuraTimer > 0 ? 12 : 0), 5, 92);
   var lifeSteal = clamp(eq.lifeSteal + (legs.vampFang ? 7 : 0) + (rbB.lifeStealBonus || 0), 0, 45);
@@ -1444,11 +1458,11 @@ function recalcPlayerStats(p, fillVitals) {
   p.maxHp = maxHp; p.maxMp = maxMp;
   if (fillVitals) { p.hp = maxHp; p.mp = maxMp; }
   else { p.hp = Math.min(p.hp, maxHp); p.mp = Math.min(p.mp, maxMp); }
-  p.derived = { atk: atk, armor: armor, ac: ac, crit: crit, lifeSteal: lifeSteal, spd: spd, atkSpdMult: atkSpdMult, chaMult: chaMult, legs: legs };
+  p.derived = { atk: atk, armor: armor, ac: ac, conDef: conDefBonus, hpRegen: hpRegenPerSec(p), crit: crit, lifeSteal: lifeSteal, spd: spd, atkSpdMult: atkSpdMult, chaMult: chaMult, legs: legs };
   if (typeof syncSummonHud === "function") syncSummonHud();
 }
 
-/* ========== v1.76c: MALL EXP BOOST TREASURES (10 MIN +20% / +50% / +80%) ========== */
+/* ========== v1.77c: MALL EXP BOOST TREASURES (10 MIN +20% / +50% / +80%) ========== */
 var EXP_BOOST_ITEMS = [
   { pct: 20, key: "expBoost20", icon: "🧪", name: "🧪 經驗藥水 (20%)", short: "經驗藥水", price: 8000, desc: "經驗值 +20%，持續 10 分鐘" },
   { pct: 50, key: "expBoost50", icon: "✨", name: "✨ 強化經驗符石 (50%)", short: "強化經驗符石", price: 25000, desc: "經驗值 +50%，持續 10 分鐘" },
@@ -1620,6 +1634,7 @@ function saveGame() {
       floorNum: p.floorNum, equip: p.equip, bag: p.bag,
       expBuffPct: expBoostActivePct(p), expBuffRemainingSec: Math.round(expBoostRemaining(p) * 10) / 10, expBuffSavedAt: Date.now(),
       expBoostBag: p.expBoostBag || { 20: 0, 50: 0, 80: 0 },
+      castleTaxReadyAt: p.castleTaxReadyAt || 0,
       autoEquip: G.autoEquip, autoPot: G.autoPot
     }));
   } catch (e) {}
@@ -1682,7 +1697,7 @@ function enterMap(mapId) {
     showToast("🔒【" + mCfg.name + "】需達 " + mCfg.reqRebirth + " 轉解鎖！請先練至 Lv.99 完成轉生覺醒。");
     return false;
   }
-  G.inVillage = false;
+  G.inVillage = false; G.inInnerHall = false;
   G.siege = null;
   if (AudioEngine.setBgmMode) AudioEngine.setBgmMode("normal");
   G.currentMapId = mapId;
@@ -1767,7 +1782,7 @@ function enterTempleFloor(tf) {
     return false;
   }
   var fl = clamp(Math.floor(tf || 1), 1, typeof MAX_TEMPLE_FLOOR === "number" ? MAX_TEMPLE_FLOOR : 100);
-  G.inVillage = false;
+  G.inVillage = false; G.inInnerHall = false;
   G.siege = null;
   if (AudioEngine.setBgmMode) AudioEngine.setBgmMode("normal");
   G.currentMapId = "heavenly_temple";
@@ -1999,7 +2014,7 @@ function spawnSiegeReinforcements(castleId, count, yTile) {
 function enterCastleSiege(castleId) {
   var cid = CASTLE_SIEGES[castleId] ? castleId : "orc_siege";
   var sc = CASTLE_SIEGES[cid];
-  G.inVillage = false;
+  G.inVillage = false; G.inInnerHall = false;
   G.currentMapId = cid;
   G.floor = generateCastleSiegeMap(cid);
   G.siege = { active: true, castleId: cid, phase: 1, gate: G.floor.siegeGate, tower: G.floor.siegeTower, boss: null, crownClaimed: false };
@@ -2146,7 +2161,7 @@ function enterCastleDefense(castleId) {
     showToast("🔒 需先攻下【" + sc.name + "】成為城主，才能開啟守城戰！");
     return;
   }
-  G.inVillage = false;
+  G.inVillage = false; G.inInnerHall = false;
   G.currentMapId = cid;
   G.floor = generateCastleDefenseMap(cid);
   G.siege = {
@@ -2311,7 +2326,7 @@ function updateCastleDefense(dt) {
   if (!G.siege || G.siege.mode !== "defense" || G.siege.ended || !G.floor) return;
   var s = G.siege;
 
-  // Countdown 5:00 red timer (v1.76c: real elapsed wall-clock time)
+  // Countdown 5:00 red timer (v1.77c: real elapsed wall-clock time)
   if (!s.endsAt) s.endsAt = Date.now() + Math.max(0, s.timeLeft) * 1000;
   s.timeLeft = Math.max(0, (s.endsAt - Date.now()) / 1000);
   if (s.timeLeft <= 0) {
@@ -2453,7 +2468,7 @@ function drawClanCrest(c, x, y, crestId, isBoss) {
 
 
 function _unusedOldEnterOrcSiege() {
-  G.inVillage = false;
+  G.inVillage = false; G.inInnerHall = false;
   G.currentMapId = "orc_siege";
   G.player.floorNum = WORLD_MAPS.orc_siege.num;
   G.floor = generateOrcSiegeMap();
@@ -2724,7 +2739,7 @@ function drawSiegeStructure(c, e) {
 }
 
 function enterFloor(floorNum) {
-  G.inVillage = false;
+  G.inVillage = false; G.inInnerHall = false;
   G.siege = null;
   if (AudioEngine.setBgmMode) AudioEngine.setBgmMode("normal");
   G.currentMapId = "floor_" + floorNum;
@@ -3875,11 +3890,22 @@ function hasSummonControlRing(p) {
   return !!(r.isSummonControlRing || (r.name && r.name.indexOf("召喚控制戒指") !== -1));
 }
 
+/* v1.77c: 魅力 CHA 決定法師召喚物上限：<14 → 2，14–19 → 3，20–25 → 4，≥26 → 5 */
 function getMaxSummons(p) {
   if (!p || p.classId !== "mage") return 0;
-  var base = hasSummonControlRing(p) ? 3 : 2;
-  var chaBonus = (p.attrs && (p.attrs.cha || 0) >= 18) ? 1 : 0;
-  return base + chaBonus;
+  var cha = (p.attrs && typeof p.attrs.cha === "number" && isFinite(p.attrs.cha)) ? p.attrs.cha : 0;
+  if (cha >= 26) return 5;
+  if (cha >= 20) return 4;
+  if (cha >= 14) return 3;
+  return 2;
+}
+/* v1.77c: 魅力 CHA 決定城主守衛上限：<16 → 3，16–21 → 4，22–27 → 5，≥28 → 6 */
+function getMaxCastleGuards(p) {
+  var cha = (p && p.attrs && typeof p.attrs.cha === "number" && isFinite(p.attrs.cha)) ? p.attrs.cha : 0;
+  if (cha >= 28) return 6;
+  if (cha >= 22) return 5;
+  if (cha >= 16) return 4;
+  return 3;
 }
 
 function selectSummonType(tid) {
@@ -4140,10 +4166,10 @@ function drawSummon(c, s) {
 }
 
 
-/* ========== v1.76c: CASTLE LORD "SUMMON GUARD" HUD BUTTON (UP TO 3 GUARDS) ========== */
+/* ========== v1.77c: CASTLE LORD "SUMMON GUARD" HUD BUTTON (CHA-SCALED 3~6 GUARDS) ========== */
 var CASTLE_GUARD_MAX = 3;
 function guardFormationOffset(i) {
-  var offs = [{ x: -54, y: 26 }, { x: 54, y: 26 }, { x: 0, y: 66 }, { x: -92, y: 58 }, { x: 92, y: 58 }];
+  var offs = [{ x: -54, y: 26 }, { x: 54, y: 26 }, { x: 0, y: 66 }, { x: -92, y: 58 }, { x: 92, y: 58 }, { x: -46, y: 104 }, { x: 46, y: 104 }];
   return offs[((i % offs.length) + offs.length) % offs.length];
 }
 function isCastleLordPlayer(p) {
@@ -4209,7 +4235,7 @@ function castleGuardButtonTap() {
   // drop dead entries
   for (var d = G.guards.length - 1; d >= 0; d--) if (G.guards[d].hp <= 0) G.guards.splice(d, 1);
   var alive = aliveCastleGuards();
-  if (alive.length >= CASTLE_GUARD_MAX) {
+  if (alive.length >= getMaxCastleGuards(p)) {
     regroupCastleGuards();
     showToast("🛡️ " + alive.length + " 位城堡守衛已集結！");
     AudioEngine.sfx("coin");
@@ -4227,7 +4253,7 @@ function castleGuardButtonTap() {
   spawnParticles(ng.x, ng.y - 16, ng.color, 16, 120, 0.45);
   AudioEngine.sfx("levelup");
   var n = aliveCastleGuards().length;
-  showToast("🛡️ 召喚【" + CASTLE_GUARDS[gk].name + "】！城堡守衛 " + n + "/" + CASTLE_GUARD_MAX + (n < CASTLE_GUARD_MAX ? "" : "（已滿，再按可集結）"));
+  showToast("🛡️ 召喚【" + CASTLE_GUARDS[gk].name + "】！城堡守衛 " + n + "/" + getMaxCastleGuards(p) + (n < getMaxCastleGuards(p) ? "" : "（已滿，再按可集結）"));
   if (typeof renderGuardBar === "function") renderGuardBar();
   syncCastleGuardBtn();
 }
@@ -4236,22 +4262,22 @@ function syncCastleGuardBtn() {
   if (!layer) return;
   var btn = document.getElementById("castleGuardSummonBtn");
   var p = G.player;
-  var show = G.mode === "play" && p && isCastleLordPlayer(p);
+  var show = (G.mode === "play" || G.mode === "modal") && p && isCastleLordPlayer(p) && document.getElementById("titleScreen").style.display === "none";
   if (!show) { if (btn) btn.style.display = "none"; return; }
   if (!btn) {
     btn = document.createElement("button");
     btn.id = "castleGuardSummonBtn";
     btn.className = "castle-guard-summon-btn";
     btn.type = "button";
-    btn.title = "城主專屬：召喚城堡守衛（最多 3 位）";
+    btn.title = "城主專屬：召喚城堡守衛（魅力決定上限 3～6 位）";
     btn.onclick = function(ev) { ev.preventDefault(); ev.stopPropagation(); castleGuardButtonTap(); };
     layer.appendChild(btn);
   }
   btn.style.display = "flex";
-  var n = Math.min(CASTLE_GUARD_MAX, aliveCastleGuards().length);
-  var txt = "🛡️ 召守衛 " + n + "/" + CASTLE_GUARD_MAX;
+  var n = Math.min(getMaxCastleGuards(p), aliveCastleGuards().length);
+  var txt = "🛡️ 召守衛 " + n + "/" + getMaxCastleGuards(p);
   if (btn.textContent !== txt) btn.textContent = txt;
-  btn.classList.toggle("full", n >= CASTLE_GUARD_MAX);
+  btn.classList.toggle("full", n >= getMaxCastleGuards(p));
   positionCastleGuardBtn(btn);
 }
 function _hudRectVisible(el) {
@@ -4386,7 +4412,7 @@ function ensureGuardsNearPlayer(quiet) {
   var p = G.player;
   if (!p) return;
   if ((!G.guards || !G.guards.length) && p.activeGuardType && CASTLE_GUARDS[p.activeGuardType]) {
-    if (isCastleLordPlayer(p)) return; // v1.76c: castle lord guards are summoned manually via 🛡️ 召守衛 button
+    if (isCastleLordPlayer(p)) return; // v1.77c: castle lord guards are summoned manually via 🛡️ 召守衛 button
     summonCastleGuards(p.activeGuardType, !!quiet);
     return;
   }
@@ -4572,7 +4598,7 @@ function checkRentalExpiry() {
   return { expiredCount: expired.length, minRemainingMs: minRem < Infinity ? minRem : null };
 }
 
-/* ========== v1.76c: REAL-TIME COUNTDOWN TICKER (defense / whale rental / EXP boost) ========== */
+/* ========== v1.77c: REAL-TIME COUNTDOWN TICKER (defense / whale rental / EXP boost) ========== */
 if (!window.__lwCountdownTicker) {
   window.__lwCountdownTicker = setInterval(function() {
     try {
@@ -6203,7 +6229,7 @@ function updateGame(dt) {
     pV.x = clamp(pV.x, 220, 1020);
     pV.y = clamp(pV.y, 175, 705);
     var fdx = pV.x - 620, fdy = pV.y - 430;
-    var fd = Math.hypot(fdx, fdy);
+    var fd = G.inInnerHall ? 999 : Math.hypot(fdx, fdy);
     if (fd > 0.01 && fd < 44) {
       pV.x = 620 + (fdx / fd) * 44;
       pV.y = 430 + (fdy / fd) * 44;
@@ -6239,6 +6265,8 @@ function updateGame(dt) {
 
   for (var si = 0; si < 3; si++) p.skillCds[si] = Math.max(0, p.skillCds[si] - dt);
   p.mp = Math.min(p.maxMp, p.mp + (9.5 + (p.attrs.wis || 10) * 0.55 + (p.attrs.int || 10) * 0.15) * dt);
+  // v1.77c: 體質 CON natural HP regeneration (HP per second)
+  if (p.hp > 0 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + hpRegenPerSec(p) * dt);
 
   // Auto-Potion (works both in manual & AUTO mode when enabled!)
   if (G.autoPot && p.hp / p.maxHp < 0.65 && p.potCd <= 0 && p.potions > 0) usePotion();
@@ -6781,6 +6809,7 @@ function enterVillage() {
   if (typeof closeAllModals === "function") closeAllModals();
   G.mode = "play";
   G.inVillage = true;
+  G.inInnerHall = false;
   G.autoHunt = false;
   G.targetId = null;
   p.pendingAttack = null;
@@ -7069,6 +7098,7 @@ function renderVillage(vw, vh) {
 
 function renderGame() {
   var vw = saW(), vh = saH();
+  if (G.inVillage && G.inInnerHall && G.player) { renderInnerHall(vw, vh); return; }
   if (G.inVillage && G.player) { renderVillage(vw, vh); return; }
   
 
@@ -7760,4 +7790,428 @@ function renderMinimap() {
   }
   mmCtx.fillStyle = "#ffe680";
   mmCtx.beginPath(); mmCtx.arc((G.player.x / TILE) * sx, (G.player.y / TILE) * sy, 3.2, 0, Math.PI * 2); mmCtx.fill();
+}
+
+
+/* ========== v1.77c: 🏰 城堡內殿 (CASTLE INNER HALL) — Castle Lord safe-zone throne room ========== */
+var INNER_HALL_TAX_CD = 600; // seconds between tax collections
+var INNER_HALL_SALUTES = ["「恭迎城主駕臨！」", "「誓死效忠城主！」", "「內殿戒備森嚴！」"];
+function ownedCastleGuardKeys(p) {
+  var c = (p && p.conqueredCastles) || {};
+  var out = [];
+  if (c.orc_siege) out.push("orc");
+  if (c.giran_siege) out.push("giran");
+  if (c.heine_siege) out.push("heine");
+  if (!out.length && p && p.castleLordTitle) out.push("orc");
+  return out;
+}
+function innerHallHonorGuardKey(p) {
+  var own = ownedCastleGuardKeys(p);
+  if (p && p.activeGuardType && own.indexOf(p.activeGuardType) >= 0) return p.activeGuardType;
+  return own[0] || "orc";
+}
+function enterInnerHall() {
+  var p = G.player;
+  if (!p) return;
+  if (!isCastleLordPlayer(p)) { showToast("🔒 需先攻下城堡成為【城主】才能進入【🏰 城堡內殿】！"); return; }
+  G.hitstop = 0;
+  if (typeof resetInputState === "function") resetInputState();
+  if (typeof closeAllModals === "function") closeAllModals();
+  G.mode = "play";
+  G.inVillage = true;
+  G.inInnerHall = true;
+  G.siege = null;
+  G.autoHunt = false;
+  G.targetId = null;
+  p.pendingAttack = null;
+  G.projectiles = []; G.effects = []; G.particles = []; G.loots = []; G.delayedShots = [];
+  var _sb = document.getElementById("siegeBarWrap"); if (_sb) _sb.style.display = "none";
+  var _tb = document.getElementById("targetBarWrap"); if (_tb) _tb.style.display = "none";
+  p.x = 620; p.y = 470; p.vx = 0; p.vy = 0;
+  G.camX = 620; G.camY = 470;
+  G.innerHallNpcs = [
+    { id: "butler",  x: 395, y: 262, icon: "🎩", name: "內殿管家", sub: "休憩 / 稅收 / 補給", col: "#fde68a" },
+    { id: "steward", x: 845, y: 262, icon: "⚔️", name: "城堡總管", sub: "領取守衛 / 率領出征", col: "#93c5fd" }
+  ];
+  G.innerHallSaluteT = 0.8;
+  G.innerHallSalutes = [];
+  if (G.summons) {
+    for (var si = 0; si < G.summons.length; si++) { G.summons[si].x = p.x + (si - 1) * 38; G.summons[si].y = p.y + 34; }
+  }
+  ensureGuardsNearPlayer(true);
+  var flLbl = document.getElementById("floorLabel");
+  if (flLbl) flLbl.textContent = "🏰 城堡內殿（城主安全區）";
+  AudioEngine.sfx("levelup");
+  if (AudioEngine.setBossMode) AudioEngine.setBossMode(false);
+  showToast("🏰 歡迎城主回到【城堡內殿】！管家與總管已在王座前恭候。");
+  syncInnerHallBtn();
+}
+
+function musterInnerHallGuards(guardKey) {
+  var p = G.player;
+  if (!p || !isCastleLordPlayer(p)) return 0;
+  var own = ownedCastleGuardKeys(p);
+  if (!guardKey || own.indexOf(guardKey) < 0) guardKey = innerHallHonorGuardKey(p);
+  if (!G.guards) G.guards = [];
+  for (var d = G.guards.length - 1; d >= 0; d--) {
+    if (G.guards[d].hp <= 0 || G.guards[d].guardKey === "royal_guard" || G.guards[d].guardKey !== guardKey) G.guards.splice(d, 1);
+  }
+  p.activeGuardType = guardKey;
+  var cap = getMaxCastleGuards(p);
+  while (aliveCastleGuards().length < cap) {
+    var idx = aliveCastleGuards().length;
+    var ng = makeCastleGuard(p, guardKey, idx);
+    G.guards.push(ng);
+    G.effects.push({ type: "ring", x: ng.x, y: ng.y, r: 10, maxR: 52, color: ng.color, life: 0.4, maxLife: 0.4 });
+  }
+  regroupCastleGuards();
+  var n = aliveCastleGuards().length;
+  AudioEngine.sfx("levelup");
+  showToast("🛡️ 已領取【" + CASTLE_GUARDS[guardKey].name + "】" + n + "/" + cap + " 位（魅力 " + (p.attrs.cha || 0) + " 上限）！");
+  if (typeof renderGuardBar === "function") renderGuardBar();
+  syncCastleGuardBtn();
+  saveGame();
+  return n;
+}
+
+function innerHallSortie(dest) {
+  var p = G.player;
+  if (!p) return;
+  if (aliveCastleGuards().length === 0) musterInnerHallGuards(p._stewardPick || innerHallHonorGuardKey(p));
+  closeAllModals();
+  G.mode = "play";
+  if (dest === "village") enterVillage();
+  else enterMap(dest || "gludio");
+  ensureGuardsNearPlayer(true);
+  var n = aliveCastleGuards().length;
+  showToast("⚔️ 城主率領 " + n + " 位城堡守衛出征！");
+}
+
+function innerHallTaxRemaining(p) {
+  if (!p || !p.castleTaxReadyAt) return 0;
+  return Math.max(0, (p.castleTaxReadyAt - Date.now()) / 1000);
+}
+function claimInnerHallTax() {
+  var p = G.player;
+  var rem = innerHallTaxRemaining(p);
+  if (rem > 0) { showToast("⏳ 城池稅收尚未入庫，請 " + Math.ceil(rem) + " 秒後再領取。"); AudioEngine.sfx("hit"); return; }
+  var own = Math.max(1, ownedCastleGuardKeys(p).length);
+  var gold = Math.round((15000 + Math.floor(Math.random() * 15001)) * (1 + (own - 1) * 0.25));
+  p.gold += gold;
+  p.castleTaxReadyAt = Date.now() + INNER_HALL_TAX_CD * 1000;
+  AudioEngine.sfx("coin");
+  showToast("💰 領取城池稅收：+" + gold.toLocaleString() + " 天幣！（" + Math.round(INNER_HALL_TAX_CD / 60) + " 分鐘後可再領）");
+  syncHudNow(); saveGame();
+  if (typeof renderInnerHallButlerModal === "function") renderInnerHallButlerModal();
+}
+
+function _ihModal(id, title) {
+  var m = document.getElementById(id);
+  if (!m) {
+    m = document.createElement("div");
+    m.id = id;
+    m.className = "lw-modal ih-modal";
+    var card = mkEl("div", "lw-modal-card ih-card");
+    var hdr = mkEl("div", "modal-hdr");
+    hdr.appendChild(mkEl("h2", "ih-title", title));
+    var x = mkEl("button", "modal-close", "✕");
+    x.type = "button";
+    x.onclick = function() { closeAllModals(); G.mode = "play"; };
+    hdr.appendChild(x);
+    card.appendChild(hdr);
+    var body = mkEl("div", "ih-body");
+    body.id = id + "Body";
+    card.appendChild(body);
+    m.appendChild(card);
+    var host = document.getElementById("hudLayer") ? document.getElementById("hudLayer").parentNode : document.getElementById("sa-root");
+    host.appendChild(m);
+  }
+  return document.getElementById(id + "Body");
+}
+function _ihBtn(label, sub, fn, cls) {
+  var b = mkEl("button", "ih-btn" + (cls ? " " + cls : ""));
+  b.type = "button";
+  b.appendChild(mkEl("div", "ih-btn-lbl", label));
+  if (sub) b.appendChild(mkEl("div", "ih-btn-sub", sub));
+  b.onclick = function(ev) { ev.preventDefault(); ev.stopPropagation(); fn(); };
+  return b;
+}
+function renderInnerHallButlerModal() {
+  var p = G.player;
+  var body = _ihModal("innerHallButlerModal", "🎩 內殿管家");
+  clearEl(body);
+  body.appendChild(mkEl("div", "modal-note", "「恭迎城主大人回到內殿，有何吩咐？」"));
+  body.appendChild(_ihBtn("🛋️ 免費皇室休憩", "瞬間補滿 HP / MP", function() {
+    p.hp = p.maxHp; p.mp = p.maxMp;
+    AudioEngine.sfx("levelup");
+    showToast("🛋️ 皇室休憩：HP / MP 已完全恢復！");
+    syncHudNow();
+  }));
+  var rem = innerHallTaxRemaining(p);
+  var tb = _ihBtn("💰 領取城池稅收", rem > 0 ? ("冷卻中：" + Math.ceil(rem) + " 秒") : "每次 15,000～30,000 天幣（佔領越多城堡越多）", function() { claimInnerHallTax(); });
+  tb.id = "btnInnerHallTax";
+  if (rem > 0) tb.classList.add("cooling");
+  body.appendChild(tb);
+  body.appendChild(_ihBtn("🧪 領取城主補給", "紅色藥水 +15、瞬間移動卷軸 +10", function() {
+    p.potions = (p.potions || 0) + 15;
+    p.teleportScrolls = (p.teleportScrolls || 0) + 10;
+    AudioEngine.sfx("coin");
+    showToast("🧪 城主補給：紅色藥水 +15、瞬間移動卷軸 +10！");
+    syncHudNow(); saveGame();
+  }));
+}
+function openInnerHallButler() { renderInnerHallButlerModal(); openModal("innerHallButlerModal"); }
+
+function renderInnerHallStewardModal() {
+  var p = G.player;
+  var body = _ihModal("innerHallStewardModal", "⚔️ 城堡總管");
+  clearEl(body);
+  var own = ownedCastleGuardKeys(p);
+  if (!p._stewardPick || own.indexOf(p._stewardPick) < 0) p._stewardPick = innerHallHonorGuardKey(p);
+  var cap = getMaxCastleGuards(p);
+  body.appendChild(mkEl("div", "modal-note", "「城主大人，請挑選出征的守衛兵種。」目前魅力 " + (p.attrs.cha || 0) + " → 可率領 " + cap + " 位城堡守衛（魅力 16/22/28 可提升至 4/5/6 位）"));
+  body.appendChild(mkEl("div", "ih-sec", "🛡️ 選擇守衛兵種"));
+  var row = mkEl("div", "ih-guard-row");
+  for (var i = 0; i < own.length; i++) {
+    (function(gk) {
+      var gd = CASTLE_GUARDS[gk];
+      var b = mkEl("button", "ih-guard-pick " + gk + (p._stewardPick === gk ? " active" : ""), gd.icon + " " + gd.name);
+      b.type = "button";
+      b.onclick = function() { p._stewardPick = gk; renderInnerHallStewardModal(); AudioEngine.sfx("coin"); };
+      row.appendChild(b);
+    })(own[i]);
+  }
+  body.appendChild(row);
+  var cur = aliveCastleGuards().length;
+  var mb = _ihBtn("🛡️ 領取城堡守衛出征打怪", "一鍵領滿 " + cap + " 位【" + CASTLE_GUARDS[p._stewardPick].name + "】跟隨（目前 " + cur + " 位）", function() {
+    musterInnerHallGuards(p._stewardPick);
+    renderInnerHallStewardModal();
+  });
+  mb.id = "btnStewardMuster";
+  body.appendChild(mb);
+  body.appendChild(mkEl("div", "ih-sec", "⚔️ 率領守衛出征（快速傳送打怪）"));
+  var drow = mkEl("div", "ih-dest-row");
+  var dests = [["gludio", "🗺️ 古魯丁地監"], ["elven_forest", "🌲 妖精森林"], ["dragon_valley", "🐉 龍之谷"], ["village", "🏰 銀騎士村莊"]];
+  for (var di = 0; di < dests.length; di++) {
+    (function(d) {
+      var b = mkEl("button", "ih-dest-btn", d[1]);
+      b.type = "button";
+      b.id = "btnSortie_" + d[0];
+      b.onclick = function() { innerHallSortie(d[0]); };
+      drow.appendChild(b);
+    })(dests[di]);
+  }
+  body.appendChild(drow);
+}
+function openInnerHallSteward() { renderInnerHallStewardModal(); openModal("innerHallStewardModal"); }
+
+function interactInnerHallNpc(n) {
+  if (!n) return;
+  if (n.id === "butler") openInnerHallButler();
+  else if (n.id === "steward") openInnerHallSteward();
+}
+
+function updateInnerHallAmbient(dt) {
+  if (!G.inInnerHall) return;
+  G.innerHallSaluteT = (G.innerHallSaluteT || 0) - dt;
+  if (!G.innerHallSalutes) G.innerHallSalutes = [];
+  for (var i = G.innerHallSalutes.length - 1; i >= 0; i--) {
+    G.innerHallSalutes[i].life -= dt;
+    if (G.innerHallSalutes[i].life <= 0) G.innerHallSalutes.splice(i, 1);
+  }
+  if (G.innerHallSaluteT <= 0) {
+    G.innerHallSaluteT = 2.2 + Math.random() * 1.6;
+    var side = Math.random() < 0.5 ? -1 : 1;
+    var row = Math.floor(Math.random() * 5);
+    G.innerHallSalutes.push({ side: side, row: row, text: INNER_HALL_SALUTES[Math.floor(Math.random() * INNER_HALL_SALUTES.length)], life: 2.4, maxLife: 2.4 });
+  }
+}
+
+function _ihBubble(c, x, y, text, alpha) {
+  c.save();
+  c.globalAlpha = Math.max(0, Math.min(1, alpha));
+  c.font = "bold 12px sans-serif";
+  var w = c.measureText(text).width + 16;
+  c.fillStyle = "rgba(255, 250, 235, 0.95)";
+  c.strokeStyle = "#b8860b"; c.lineWidth = 1.5;
+  c.beginPath();
+  if (c.roundRect) c.roundRect(x - w / 2, y - 22, w, 24, 8); else c.rect(x - w / 2, y - 22, w, 24);
+  c.fill(); c.stroke();
+  c.fillStyle = "#3b1d05"; c.textAlign = "center";
+  c.fillText(text, x, y - 5);
+  c.restore();
+}
+
+function renderInnerHall(vw, vh) {
+  var p = G.player;
+  p.x = clamp(p.x, 250, 990); p.y = clamp(p.y, 215, 700);
+  var ox = Math.floor(G.camX - vw / 2), oy = Math.floor(G.camY - vh / 2);
+  var t = G.time || 0;
+  updateInnerHallAmbient(0.016);
+  ctx.fillStyle = "#120d14"; ctx.fillRect(0, 0, vw, vh);
+  ctx.save(); ctx.translate(-ox, -oy);
+
+  // Outer castle walls
+  ctx.fillStyle = "#2a2530"; ctx.fillRect(150, 90, 940, 680);
+  // Grand stone palace floor tiles
+  for (var ty = 120; ty < 740; ty += 56) {
+    for (var tx = 190; tx < 1050; tx += 56) {
+      var sh = ((tx * 13 + ty * 7) % 11);
+      ctx.fillStyle = "rgb(" + (118 + sh) + "," + (112 + sh) + "," + (122 + sh) + ")";
+      ctx.fillRect(tx, ty, 54, 54);
+      ctx.strokeStyle = "rgba(40, 34, 48, 0.55)"; ctx.lineWidth = 1.5;
+      ctx.strokeRect(tx, ty, 54, 54);
+    }
+  }
+  // Wall trim
+  ctx.strokeStyle = "#c9a24a"; ctx.lineWidth = 6; ctx.strokeRect(190, 120, 860, 620);
+  ctx.fillStyle = "#3a3140"; ctx.fillRect(190, 90, 860, 34);
+
+  // Castle banners on the back wall
+  var bannerXs = [300, 420, 820, 940];
+  for (var bi = 0; bi < bannerXs.length; bi++) {
+    var bx = bannerXs[bi];
+    ctx.fillStyle = "#7f1d1d";
+    ctx.beginPath(); ctx.moveTo(bx - 26, 96); ctx.lineTo(bx + 26, 96); ctx.lineTo(bx + 26, 200); ctx.lineTo(bx, 180); ctx.lineTo(bx - 26, 200); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#f5c542"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = "#fde047"; ctx.font = "bold 22px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("♛", bx, 150);
+  }
+
+  // Crimson royal carpet down the center
+  ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillRect(540, 262, 170, 470);
+  var cg = ctx.createLinearGradient(535, 0, 705, 0);
+  cg.addColorStop(0, "#6b0f1a"); cg.addColorStop(0.5, "#a4161a"); cg.addColorStop(1, "#6b0f1a");
+  ctx.fillStyle = cg; ctx.fillRect(535, 255, 170, 470);
+  ctx.strokeStyle = "#e9c46a"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(543, 255); ctx.lineTo(543, 725); ctx.moveTo(697, 255); ctx.lineTo(697, 725); ctx.stroke();
+  ctx.strokeStyle = "rgba(253, 224, 71, 0.35)"; ctx.lineWidth = 1.5;
+  for (var ry = 280; ry < 720; ry += 44) { ctx.strokeRect(560, ry, 120, 26); }
+
+  // Dais + Golden Throne
+  ctx.fillStyle = "#8a8175"; ctx.fillRect(500, 200, 240, 62);
+  ctx.fillStyle = "#a89c88"; ctx.fillRect(520, 184, 200, 22);
+  ctx.fillStyle = "#b8860b";
+  ctx.beginPath(); ctx.moveTo(575, 236); ctx.lineTo(575, 150); ctx.quadraticCurveTo(620, 118, 665, 150); ctx.lineTo(665, 236); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = "#dc2626"; ctx.fillRect(586, 196, 68, 36);
+  ctx.fillStyle = "#facc15"; ctx.fillRect(580, 228, 80, 12);
+  ctx.fillStyle = "#fde047"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center"; ctx.fillText("♛", 620, 176);
+  ctx.font = "bold 13px sans-serif"; ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
+  ctx.strokeText("👑 黃金王座", 620, 140); ctx.fillStyle = "#fde68a"; ctx.fillText("👑 黃金王座", 620, 140);
+
+  // Braziers
+  var brs = [[470, 250], [770, 250], [300, 690], [940, 690], [470, 560], [770, 560]];
+  for (var bj = 0; bj < brs.length; bj++) drawBrazier(ctx, { x: brs[bj][0], y: brs[bj][1], phase: bj * 1.1 });
+
+  // Ceremonial honor guard soldiers: 5 left + 5 right along the carpet
+  var hk = innerHallHonorGuardKey(p);
+  var hgd = CASTLE_GUARDS[hk] || CASTLE_GUARDS.orc;
+  for (var s = 0; s < 5; s++) {
+    var sy = 330 + s * 82;
+    for (var sd = -1; sd <= 1; sd += 2) {
+      var sx = 620 + sd * 128;
+      drawSpriteEntity(ctx, hgd.sprite, sx, sy, 74, sd > 0, { moving: false, walkAnim: 0, glowColor: hgd.color, glowBlur: 6, friendly: true });
+    }
+  }
+
+  // Followers & hero
+  if (G.summons) { for (var svi = 0; svi < G.summons.length; svi++) if (G.summons[svi].hp > 0) drawSummon(ctx, G.summons[svi]); }
+  if (G.guards) { for (var gvi = 0; gvi < G.guards.length; gvi++) if (G.guards[gvi].hp > 0) drawGuard(ctx, G.guards[gvi]); }
+  drawHeroSprite(ctx, p, p.x, p.y);
+
+  // Salute bubbles
+  if (G.innerHallSalutes) {
+    for (var qi = 0; qi < G.innerHallSalutes.length; qi++) {
+      var sb = G.innerHallSalutes[qi];
+      var a = sb.life > 1.8 ? (2.4 - sb.life) / 0.6 : Math.min(1, sb.life / 0.5);
+      _ihBubble(ctx, 620 + sb.side * 128, 330 + sb.row * 82 - 84, sb.text, a);
+    }
+  }
+
+  // NPCs
+  var nearNpc = null;
+  var npcs = G.innerHallNpcs || [];
+  for (var ni = 0; ni < npcs.length; ni++) {
+    var vn = npcs[ni];
+    var d = dist(p.x, p.y, vn.x, vn.y);
+    if (d < 105) nearNpc = vn;
+    var gRad = ctx.createRadialGradient(vn.x, vn.y, 6, vn.x, vn.y, 58);
+    gRad.addColorStop(0, vn.col + "55"); gRad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = gRad; ctx.beginPath(); ctx.arc(vn.x, vn.y, 58, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = vn.col; ctx.lineWidth = d < 105 ? 3.5 : 2.2;
+    ctx.beginPath(); ctx.ellipse(vn.x, vn.y + 12, 34, 15, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = "36px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(vn.icon, vn.x, vn.y + 6);
+    ctx.font = "bold 13.5px sans-serif"; ctx.strokeStyle = "#000"; ctx.lineWidth = 3.5;
+    ctx.strokeText(vn.icon + " " + vn.name, vn.x, vn.y - 36); ctx.fillStyle = vn.col; ctx.fillText(vn.icon + " " + vn.name, vn.x, vn.y - 36);
+    ctx.font = "11px sans-serif"; ctx.strokeText(vn.sub, vn.x, vn.y - 20); ctx.fillStyle = "#f1ece0"; ctx.fillText(vn.sub, vn.x, vn.y - 20);
+  }
+  // Exit marker at the bottom of the carpet
+  ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center"; ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
+  ctx.strokeText("🚪 內殿大門（可由傳送陣或回城前往其他地圖）", 620, 722);
+  ctx.fillStyle = "#fef3c7"; ctx.fillText("🚪 內殿大門（可由傳送陣或回城前往其他地圖）", 620, 722);
+  ctx.restore();
+
+  var cp = document.getElementById("contextPrompt");
+  if (cp) {
+    if (nearNpc) {
+      cp.style.display = "block";
+      cp.textContent = nearNpc.icon + " 點擊互動：" + nearNpc.name;
+      cp._villageNpc = null;
+      cp._innerHallNpc = nearNpc;
+    } else {
+      cp.style.display = "none";
+      cp._innerHallNpc = null;
+    }
+  }
+}
+
+/* HUD shortcut 🏰 進入內殿 (castle lords only) */
+function syncInnerHallBtn() {
+  var layer = document.getElementById("hudLayer");
+  if (!layer) return;
+  var btn = document.getElementById("innerHallBtn");
+  var p = G.player;
+  var show = (G.mode === "play" || G.mode === "modal") && p && isCastleLordPlayer(p) && document.getElementById("titleScreen").style.display === "none";
+  if (!show) { if (btn) btn.style.display = "none"; return; }
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.id = "innerHallBtn";
+    btn.className = "inner-hall-btn";
+    btn.type = "button";
+    btn.title = "城主專屬：進入城堡內殿";
+    btn.onclick = function(ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      if (G.inInnerHall) { openInnerHallSteward(); return; }
+      enterInnerHall();
+    };
+    layer.appendChild(btn);
+  }
+  btn.style.display = "flex";
+  var txt = G.inInnerHall ? "⚔️ 內殿總管" : "🏰 進入內殿";
+  if (btn.textContent !== txt) btn.textContent = txt;
+  var gb = document.getElementById("castleGuardSummonBtn");
+  var lr = layer.getBoundingClientRect();
+  if (gb && gb.style.display !== "none") {
+    var gr = gb.getBoundingClientRect();
+    btn.style.left = Math.round(gr.left - lr.left) + "px";
+    btn.style.top = Math.round(gr.bottom - lr.top + 6) + "px";
+  } else {
+    btn.style.left = "12px"; btn.style.top = "120px";
+  }
+}
+if (!window.__innerHallTicker) {
+  window.__innerHallTicker = setInterval(function() {
+    try { syncInnerHallBtn(); } catch (e) {}
+    try {
+      var tb = document.getElementById("btnInnerHallTax");
+      var bm = document.getElementById("innerHallButlerModal");
+      if (tb && bm && bm.classList.contains("open") && G.player) {
+        var rem = innerHallTaxRemaining(G.player);
+        var sub = tb.querySelector(".ih-btn-sub");
+        if (sub) sub.textContent = rem > 0 ? ("冷卻中：" + Math.ceil(rem) + " 秒") : "每次 15,000～30,000 天幣（佔領越多城堡越多）";
+      }
+    } catch (e) {}
+  }, 300);
 }
