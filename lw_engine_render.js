@@ -216,7 +216,7 @@ var TexGen = (function() {
         }
         g.fillStyle = "rgba(168, 85, 247, 0.10)"; g.fillRect(0, 0, size, size);
       } else if (cfg.biome === "eva_sea") {
-        // v1.78c: deep blue-green seabed + sand ripples, coral specks & bubbles
+        // v1.79c: deep blue-green seabed + sand ripples, coral specks & bubbles
         g.fillStyle = "rgba(13, 148, 136, 0.20)"; g.fillRect(0, 0, size, size);
         g.strokeStyle = "rgba(94, 234, 212, 0.30)"; g.lineWidth = 1.3;
         for (var sw = 0; sw < 3; sw++) {
@@ -233,7 +233,7 @@ var TexGen = (function() {
         g.beginPath(); g.arc(20 + v * 5, 14, 2.4, 0, Math.PI * 2); g.stroke();
         g.beginPath(); g.arc(30 + v * 3, 8, 1.6, 0, Math.PI * 2); g.stroke();
       } else if (cfg.biome === "dragon_valley_6") {
-        // v1.78c: dark violet dragon-lair stone with bone fragments
+        // v1.79c: dark violet dragon-lair stone with bone fragments
         g.fillStyle = "rgba(88, 28, 135, 0.16)"; g.fillRect(0, 0, size, size);
         g.strokeStyle = "rgba(244, 114, 182, 0.28)"; g.lineWidth = 1.2;
         if (v === 0 || v === 2) { g.beginPath(); g.moveTo(4, 8); g.lineTo(20, 26); g.lineTo(14, 44); g.stroke(); }
@@ -255,6 +255,18 @@ var TexGen = (function() {
       } else {
         g.fillStyle = "rgba(28,36,64,0.07)"; g.fillRect(0, 0, size, size);
       }
+      // v1.79c: richer surface grain + subtle directional light so floors read as crafted stone/earth/seabed
+      (function() {
+        var gr = artRand(5000 + cfg.num * 41 + v * 17);
+        for (var gk = 0; gk < 46; gk++) {
+          var gx = gr() * size, gy = gr() * size, t3 = gr();
+          g.fillStyle = t3 < 0.5 ? "rgba(0,0,0,0.13)" : (t3 < 0.85 ? "rgba(255,240,215,0.07)" : "rgba(120,100,80,0.12)");
+          g.beginPath(); g.ellipse(gx, gy, 0.8 + gr() * 1.8, 0.6 + gr() * 1.2, gr() * 3, 0, Math.PI * 2); g.fill();
+        }
+        var dl = g.createLinearGradient(0, 0, size, size);
+        dl.addColorStop(0, "rgba(255,232,190,0.07)"); dl.addColorStop(0.55, "rgba(0,0,0,0)"); dl.addColorStop(1, "rgba(0,0,0,0.14)");
+        g.fillStyle = dl; g.fillRect(0, 0, size, size);
+      })();
       tiles.push(c);
     }
     var wc = document.createElement("canvas"); wc.width = size; wc.height = size;
@@ -509,7 +521,7 @@ function normalizePlayerAttrs(p) {
   var bs = cls.baseStats || { str: 12, con: 12, int: 10, dex: 12, wis: 10, cha: 10 };
   if (!p.attrs) p.attrs = { str: bs.str, con: bs.con, int: bs.int, dex: bs.dex, wis: bs.wis, cha: bs.cha };
   if (typeof p.attrs.str !== "number") p.attrs.str = bs.str;
-  // v1.78c: 體質 CON — older saves have no attrs.con; fill with the class base CON
+  // v1.79c: 體質 CON — older saves have no attrs.con; fill with the class base CON
   if (typeof p.attrs.con !== "number" || !isFinite(p.attrs.con) || p.attrs.con <= 0) p.attrs.con = (typeof bs.con === "number" ? bs.con : 12);
   if (typeof p.attrs.int !== "number") p.attrs.int = bs.int;
   if (typeof p.attrs.dex !== "number") p.attrs.dex = bs.dex;
@@ -652,8 +664,8 @@ function drawSpriteEntity(c, spriteKey, x, y, targetH, faceLeft, opts) {
     c.shadowBlur = opts.glowBlur || 14;
   } else {
     // v17: Subtle warm 2.5D rim highlight so monsters/summons pop off dark stone
-    c.shadowColor = "rgba(255, 208, 145, 0.32)";
-    c.shadowBlur = 7;
+    c.shadowColor = "rgba(255, 214, 150, 0.42)";
+    c.shadowBlur = 6;
   }
   c.imageSmoothingEnabled = true;
   if ("imageSmoothingQuality" in c) c.imageSmoothingQuality = "high";
@@ -1045,7 +1057,7 @@ function drawHeroSprite(c, p, x, y) {
     c.restore();
   }
 
-  // Custom Player ID Nameplate (v1.78c)
+  // Custom Player ID Nameplate (v1.79c)
   {
     c.save();
     var pNameTxt = (p.classId === "royal" ? "👑 " : "") + playerDisplayName(p);
@@ -1439,7 +1451,7 @@ function createNewPlayer(classId, customName, customAttrs) {
   return p;
 }
 
-/* v1.78c: 體質 CON — natural HP regen per second = 0.6 + CON * 0.12 */
+/* v1.79c: 體質 CON — natural HP regen per second = 0.6 + CON * 0.12 */
 function hpRegenPerSec(p) {
   var con = (p && p.attrs && typeof p.attrs.con === "number" && isFinite(p.attrs.con)) ? p.attrs.con : 12;
   return 0.6 + con * 0.12;
@@ -1465,7 +1477,7 @@ function recalcPlayerStats(p, fillVitals) {
       : (cls.id === "royal" ? (p.attrs.str * 0.72 + p.attrs.cha * 0.45) : p.attrs.int));
   var royalAuraMult = (p.royalAuraTimer > 0) ? 1.24 : 1.0;
   var siegeRoyalBonus = (cls.id === "royal" && G.floor && (G.floor.isCastleSiege || G.floor.isCastleDefense)) ? 1.15 : 1.0;
-  // v1.78c: 體質 CON — each point above the class base CON grants +28 Max HP (base HP unchanged)
+  // v1.79c: 體質 CON — each point above the class base CON grants +28 Max HP (base HP unchanged)
   var conBaseV = (cls.baseStats && typeof cls.baseStats.con === "number") ? cls.baseStats.con : 12;
   var conV = (typeof p.attrs.con === "number" && isFinite(p.attrs.con)) ? p.attrs.con : conBaseV;
   var conHpBonus = Math.max(0, conV - conBaseV) * 28;
@@ -1489,7 +1501,7 @@ function recalcPlayerStats(p, fillVitals) {
   if (typeof syncSummonHud === "function") syncSummonHud();
 }
 
-/* ========== v1.78c: MALL EXP BOOST TREASURES (10 MIN +20% / +50% / +80%) ========== */
+/* ========== v1.79c: MALL EXP BOOST TREASURES (10 MIN +20% / +50% / +80%) ========== */
 var EXP_BOOST_ITEMS = [
   { pct: 20, key: "expBoost20", icon: "🧪", name: "🧪 經驗藥水 (20%)", short: "經驗藥水", price: 8000, desc: "經驗值 +20%，持續 10 分鐘" },
   { pct: 50, key: "expBoost50", icon: "✨", name: "✨ 強化經驗符石 (50%)", short: "強化經驗符石", price: 25000, desc: "經驗值 +50%，持續 10 分鐘" },
@@ -1717,7 +1729,7 @@ function generateBiomeDungeon(mapId) {
   return base;
 }
 
-/* v1.78c: guarantee every monster type of a biome appears at least once (replace a duplicate normal mob) */
+/* v1.79c: guarantee every monster type of a biome appears at least once (replace a duplicate normal mob) */
 function ensureMapMonsterRoster(base, mCfg) {
   if (!base || !mCfg || !mCfg.monsters) return;
   var fm = mCfg.floorMult || 1.6;
@@ -2387,7 +2399,7 @@ function updateCastleDefense(dt) {
   if (!G.siege || G.siege.mode !== "defense" || G.siege.ended || !G.floor) return;
   var s = G.siege;
 
-  // Countdown 5:00 red timer (v1.78c: real elapsed wall-clock time)
+  // Countdown 5:00 red timer (v1.79c: real elapsed wall-clock time)
   if (!s.endsAt) s.endsAt = Date.now() + Math.max(0, s.timeLeft) * 1000;
   s.timeLeft = Math.max(0, (s.endsAt - Date.now()) / 1000);
   if (s.timeLeft <= 0) {
@@ -3158,27 +3170,7 @@ function bleachAlignment() {
   if (G.floor && G.floor.vplayers) {
     for (var i = 0; i < G.floor.vplayers.length; i++) {
       var vp = G.floor.vplayers[i];
-      if (vp.isAlly) {
-    c.font = "900 11px sans-serif";
-    c.strokeStyle = "#000"; c.lineWidth = 3;
-    c.strokeText("🛡️ [我方血盟]", vp.x, barY - 17);
-    c.fillStyle = "#38bdf8";
-    c.fillText("🛡️ [我方血盟]", vp.x, barY - 17);
-    c.save();
-    c.strokeStyle = "#38bdf8"; c.lineWidth = 2.2; c.globalAlpha = 0.85;
-    c.beginPath(); c.ellipse(vp.x, vp.y + 15, 25, 10, 0, 0, Math.PI * 2); c.stroke();
-    c.restore();
-  } else if (vp.isSiegeDefender) {
-    c.font = "900 11px sans-serif";
-    c.strokeStyle = "#000"; c.lineWidth = 3;
-    c.strokeText("🔥 [守城敵盟]", vp.x, barY - 17);
-    c.fillStyle = "#ff4d5e";
-    c.fillText("🔥 [守城敵盟]", vp.x, barY - 17);
-    c.save();
-    c.strokeStyle = "#ff2a3c"; c.lineWidth = 2.4; c.globalAlpha = 0.9;
-    c.beginPath(); c.ellipse(vp.x, vp.y + 15, 26, 11, 0, 0, Math.PI * 2); c.stroke();
-    c.restore();
-  } else if (vp.isBountyHunter) {
+      if (vp.isBountyHunter) {
         vp.hostile = false;
         vp.isBountyHunter = false;
         vp.chatCd = 0;
@@ -3972,7 +3964,7 @@ function hasSummonControlRing(p) {
   return !!(r.isSummonControlRing || (r.name && r.name.indexOf("召喚控制戒指") !== -1));
 }
 
-/* v1.78c: 魅力 CHA 決定法師召喚物上限：<14 → 2，14–19 → 3，20–25 → 4，≥26 → 5 */
+/* v1.79c: 魅力 CHA 決定法師召喚物上限：<14 → 2，14–19 → 3，20–25 → 4，≥26 → 5 */
 function getMaxSummons(p) {
   if (!p || p.classId !== "mage") return 0;
   var cha = (p.attrs && typeof p.attrs.cha === "number" && isFinite(p.attrs.cha)) ? p.attrs.cha : 0;
@@ -3981,7 +3973,7 @@ function getMaxSummons(p) {
   if (cha >= 14) return 3;
   return 2;
 }
-/* v1.78c: 魅力 CHA 決定城主守衛上限：<16 → 3，16–21 → 4，22–27 → 5，≥28 → 6 */
+/* v1.79c: 魅力 CHA 決定城主守衛上限：<16 → 3，16–21 → 4，22–27 → 5，≥28 → 6 */
 function getMaxCastleGuards(p) {
   var cha = (p && p.attrs && typeof p.attrs.cha === "number" && isFinite(p.attrs.cha)) ? p.attrs.cha : 0;
   if (cha >= 28) return 6;
@@ -4248,7 +4240,7 @@ function drawSummon(c, s) {
 }
 
 
-/* ========== v1.78c: CASTLE LORD "SUMMON GUARD" HUD BUTTON (CHA-SCALED 3~6 GUARDS) ========== */
+/* ========== v1.79c: CASTLE LORD "SUMMON GUARD" HUD BUTTON (CHA-SCALED 3~6 GUARDS) ========== */
 var CASTLE_GUARD_MAX = 3;
 function guardFormationOffset(i) {
   var offs = [{ x: -54, y: 26 }, { x: 54, y: 26 }, { x: 0, y: 66 }, { x: -92, y: 58 }, { x: 92, y: 58 }, { x: -46, y: 104 }, { x: 46, y: 104 }];
@@ -4461,7 +4453,7 @@ function summonCastleGuards(guardKey, quiet) {
 }
 
 function drawGuardFallbackWarrior(c, g, gd) {
-  // v1.78c: rich vector warrior fallback — guards are never invisible even if the sprite is missing
+  // v1.79c: rich vector warrior fallback — guards are never invisible even if the sprite is missing
   var key = g.guardKey || "orc";
   var armor = key === "giran" ? "#2563eb" : (key === "heine" ? "#e2e8f0" : (key === "royal_guard" ? "#d4a017" : "#c2622a"));
   var trim = key === "heine" ? "#94a3b8" : "#fde047";
@@ -4546,7 +4538,7 @@ function ensureGuardsNearPlayer(quiet) {
   var p = G.player;
   if (!p) return;
   if ((!G.guards || !G.guards.length) && p.activeGuardType && CASTLE_GUARDS[p.activeGuardType]) {
-    if (isCastleLordPlayer(p)) return; // v1.78c: castle lord guards are summoned manually via 🛡️ 召守衛 button
+    if (isCastleLordPlayer(p)) return; // v1.79c: castle lord guards are summoned manually via 🛡️ 召守衛 button
     summonCastleGuards(p.activeGuardType, !!quiet);
     return;
   }
@@ -4732,7 +4724,7 @@ function checkRentalExpiry() {
   return { expiredCount: expired.length, minRemainingMs: minRem < Infinity ? minRem : null };
 }
 
-/* ========== v1.78c: REAL-TIME COUNTDOWN TICKER (defense / whale rental / EXP boost) ========== */
+/* ========== v1.79c: REAL-TIME COUNTDOWN TICKER (defense / whale rental / EXP boost) ========== */
 if (!window.__lwCountdownTicker) {
   window.__lwCountdownTicker = setInterval(function() {
     try {
@@ -5233,7 +5225,7 @@ function onEnemyKilled(e) {
     if (e.isBoss) spawnLoot(e.x + rand(-34, 34), e.y + rand(-34, 34), "item", generateItem(p.floorNum, "red", null, null, p.classId));
   }
 
-  // v1.78c: mini-bosses (卡司特王 / 不死鳥) drop rich bonus loot
+  // v1.79c: mini-bosses (卡司特王 / 不死鳥) drop rich bonus loot
   if (e.miniBoss && !e.isBoss) {
     spawnLoot(e.x - 26, e.y + 14, "item", generateItem(Math.max(p.floorNum, 4), Math.random() < 0.4 ? "purple" : "red", null, null, p.classId));
     spawnLoot(e.x + 26, e.y + 14, "scroll", Math.random() < 0.5 ? "blessWep" : "wepScroll");
@@ -6408,7 +6400,7 @@ function updateGame(dt) {
 
   for (var si = 0; si < 3; si++) p.skillCds[si] = Math.max(0, p.skillCds[si] - dt);
   p.mp = Math.min(p.maxMp, p.mp + (9.5 + (p.attrs.wis || 10) * 0.55 + (p.attrs.int || 10) * 0.15) * dt);
-  // v1.78c: 體質 CON natural HP regeneration (HP per second)
+  // v1.79c: 體質 CON natural HP regeneration (HP per second)
   if (p.hp > 0 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + hpRegenPerSec(p) * dt);
 
   // Auto-Potion (works both in manual & AUTO mode when enabled!)
@@ -7065,6 +7057,526 @@ function drawMedievalHouse(c, x, y, w, h, roofCol, label, isForge) {
   c.restore();
 }
 
+
+/* ========== v1.79c: LINEAGE M SUNLIT COBBLESTONE TOWN SQUARE (銀騎士村莊) ========== */
+var LM179_COBBLE = null;
+function lm179Rand(seed) {
+  var s = seed >>> 0;
+  return function() { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+function lm179CobbleTexture() {
+  if (LM179_COBBLE) return LM179_COBBLE;
+  var S = 512, cv = document.createElement("canvas"); cv.width = S; cv.height = S;
+  var g = cv.getContext("2d");
+  var rnd = lm179Rand(17979);
+  // dark-brown mortar base
+  g.fillStyle = "#5e4d3b"; g.fillRect(0, 0, S, S);
+  for (var mi = 0; mi < 2600; mi++) {
+    g.fillStyle = rnd() < 0.5 ? "rgba(40,30,20,0.35)" : "rgba(150,128,98,0.18)";
+    g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 2, 1 + rnd() * 1.5);
+  }
+  var tones = ["#b8a487", "#a69072", "#c8b699", "#b09a7c", "#c2ad8e", "#ad9678", "#bda98a", "#a28c6c"];
+  function stonePoly(cx, cy, rx, ry, tone, rot) {
+    var n = 6 + Math.floor(rnd() * 3), pts = [];
+    for (var i = 0; i < n; i++) {
+      var a = rot + (i / n) * Math.PI * 2;
+      var k = 0.97 + rnd() * 0.12;
+      pts.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]);
+    }
+    for (var ox = -1; ox <= 1; ox++) for (var oy = -1; oy <= 1; oy++) {
+      var dx = ox * S, dy = oy * S;
+      if (cx + dx < -rx * 2 || cx + dx > S + rx * 2 || cy + dy < -ry * 2 || cy + dy > S + ry * 2) continue;
+      g.save(); g.translate(dx, dy);
+      g.beginPath();
+      // rounded irregular polygon via quadratic midpoints
+      var m0x = (pts[n - 1][0] + pts[0][0]) / 2, m0y = (pts[n - 1][1] + pts[0][1]) / 2;
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (var j = 1; j < n; j++) g.lineTo(pts[j][0], pts[j][1]);
+      g.closePath();
+      // drop shadow into mortar (bottom-right)
+      g.save(); g.translate(1.2, 1.6); g.fillStyle = "rgba(48,34,20,0.6)"; g.fill(); g.restore();
+      var lg = g.createLinearGradient(cx - rx, cy - ry, cx + rx * 0.6, cy + ry);
+      lg.addColorStop(0, lm179Shade(tone, 0.13));
+      lg.addColorStop(0.5, tone);
+      lg.addColorStop(1, lm179Shade(tone, -0.14));
+      g.fillStyle = lg; g.fill();
+      g.clip();
+      // top-left bevel highlight + bottom-right shade
+      g.strokeStyle = "rgba(255,240,210,0.42)"; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(m0x, m0y);
+      for (var j2 = 0; j2 < n; j2++) { var q1 = pts[j2], q2 = pts[(j2 + 1) % n]; g.quadraticCurveTo(q1[0], q1[1], (q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2); }
+      g.closePath(); g.stroke();
+      // weathered speckles & pits
+      var sp = Math.floor(rx * ry / 7);
+      for (var k2 = 0; k2 < sp; k2++) {
+        var sx = cx + (rnd() - 0.5) * rx * 1.8, sy = cy + (rnd() - 0.5) * ry * 1.8;
+        var t = rnd();
+        g.fillStyle = t < 0.45 ? "rgba(80,62,42,0.28)" : (t < 0.8 ? "rgba(240,226,196,0.30)" : "rgba(120,96,64,0.30)");
+        g.fillRect(sx, sy, 1 + rnd() * 2.2, 1 + rnd() * 1.6);
+      }
+      if (rnd() < 0.35) { // hairline crack
+        g.strokeStyle = "rgba(70,52,34,0.35)"; g.lineWidth = 0.8;
+        g.beginPath(); g.moveTo(cx - rx * 0.5, cy - ry * 0.2); g.lineTo(cx - rx * 0.1, cy + ry * 0.1); g.lineTo(cx + rx * 0.35, cy + ry * 0.05); g.stroke();
+      }
+      if (rnd() < 0.22) { // moss fleck in a corner
+        g.fillStyle = "rgba(96,122,58,0.28)";
+        g.beginPath(); g.ellipse(cx + rx * 0.55, cy + ry * 0.45, 3 + rnd() * 3, 2 + rnd() * 2, 0.4, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    }
+  }
+  // hand-laid rows of irregular flagstones (brick offset), jittered
+  var rows = 9, rowH = S / rows;
+  for (var r = 0; r < rows; r++) {
+    var cols = 6 + (r % 3 === 1 ? 1 : 0), colW = S / cols;
+    var off = (r % 2) * colW * 0.5;
+    for (var cI = 0; cI < cols; cI++) {
+      var cx = off + cI * colW + colW / 2 + (rnd() - 0.5) * 5;
+      var cy = r * rowH + rowH / 2 + (rnd() - 0.5) * 4;
+      var rx = colW * (0.53 + rnd() * 0.05), ry = rowH * (0.52 + rnd() * 0.05);
+      stonePoly(cx, cy, rx, ry, tones[Math.floor(rnd() * tones.length)], rnd() * 0.6);
+    }
+  }
+  // soft warm sunlight variation across the tile (kept subtle & seamless-ish)
+  var sun = g.createRadialGradient(S * 0.3, S * 0.25, 20, S * 0.5, S * 0.5, S * 0.75);
+  sun.addColorStop(0, "rgba(255,236,190,0.13)");
+  sun.addColorStop(0.6, "rgba(255,220,160,0.03)");
+  sun.addColorStop(1, "rgba(90,64,36,0.10)");
+  g.fillStyle = sun; g.fillRect(0, 0, S, S);
+  LM179_COBBLE = cv;
+  return cv;
+}
+function lm179Shade(hex, amt) {
+  var n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, gg = (n >> 8) & 255, b = n & 255;
+  function f(v) { return Math.max(0, Math.min(255, Math.round(amt >= 0 ? v + (255 - v) * amt : v * (1 + amt)))); }
+  return "rgb(" + f(r) + "," + f(gg) + "," + f(b) + ")";
+}
+function lm179GrassTexture() {
+  if (LM179_GRASS) return LM179_GRASS;
+  var S = 256, cv = document.createElement("canvas"); cv.width = S; cv.height = S;
+  var g = cv.getContext("2d"), rnd = lm179Rand(4242);
+  g.fillStyle = "#4f7334"; g.fillRect(0, 0, S, S);
+  for (var i = 0; i < 900; i++) {
+    var x = rnd() * S, y = rnd() * S, t = rnd();
+    g.strokeStyle = t < 0.4 ? "rgba(40,70,26,0.45)" : (t < 0.8 ? "rgba(120,160,70,0.40)" : "rgba(160,190,90,0.35)");
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 3, y - 3 - rnd() * 4); g.stroke();
+  }
+  for (var p = 0; p < 40; p++) {
+    g.fillStyle = rnd() < 0.5 ? "rgba(60,92,34,0.35)" : "rgba(140,170,80,0.22)";
+    g.beginPath(); g.ellipse(rnd() * S, rnd() * S, 8 + rnd() * 14, 5 + rnd() * 9, rnd() * 3, 0, Math.PI * 2); g.fill();
+  }
+  LM179_GRASS = cv;
+  return cv;
+}
+var LM179_GRASS = null;
+
+// diamond (isometric rhombus) flowerbed with raised bevelled carved-stone curb
+function lm179FlowerBed(c, cx, cy, hw, hh, seed) {
+  var rnd = lm179Rand(seed);
+  function diamond(ox, oy, sx, sy) {
+    c.beginPath();
+    c.moveTo(cx + ox, cy - hh * sy + oy);
+    c.lineTo(cx + hw * sx + ox, cy + oy);
+    c.lineTo(cx + ox, cy + hh * sy + oy);
+    c.lineTo(cx - hw * sx + ox, cy + oy);
+    c.closePath();
+  }
+  c.save();
+  // soft drop shadow on cobblestones (down-right)
+  c.fillStyle = "rgba(40,28,16,0.34)"; diamond(7, 8, 1.04, 1.06); c.fill();
+  c.fillStyle = "rgba(40,28,16,0.22)"; diamond(12, 13, 1.06, 1.1); c.fill();
+  // curb outer side (thickness) — darker bevel
+  c.fillStyle = "#8e8678"; diamond(0, 6, 1, 1); c.fill();
+  c.fillStyle = "#7d7568"; diamond(0, 8, 1, 1); c.fill();
+  // curb top
+  var cg = c.createLinearGradient(cx - hw, cy - hh, cx + hw, cy + hh);
+  cg.addColorStop(0, "#ddd6c8"); cg.addColorStop(0.5, "#cfc8ba"); cg.addColorStop(1, "#b3ab9c");
+  c.fillStyle = cg; diamond(0, 0, 1, 1); c.fill();
+  c.strokeStyle = "rgba(90,82,70,0.7)"; c.lineWidth = 1.2; diamond(0, 0, 1, 1); c.stroke();
+  // curb block joints
+  c.strokeStyle = "rgba(110,100,86,0.55)"; c.lineWidth = 1;
+  var segs = 5;
+  var corners = [[0, -hh], [hw, 0], [0, hh], [-hw, 0]];
+  for (var e = 0; e < 4; e++) {
+    var a = corners[e], b = corners[(e + 1) % 4];
+    for (var s = 1; s < segs; s++) {
+      var t = s / segs, jx = a[0] + (b[0] - a[0]) * t, jy = a[1] + (b[1] - a[1]) * t;
+      var nx = cx / Math.max(1, hw), inx = -jx * 0.13, iny = -jy * 0.13;
+      c.beginPath(); c.moveTo(cx + jx, cy + jy); c.lineTo(cx + jx + inx, cy + jy + iny); c.stroke();
+    }
+  }
+  // inner grass
+  var inset = 0.80;
+  c.save(); diamond(0, 1, inset, inset); c.clip();
+  var pat = c.createPattern(lm179GrassTexture(), "repeat");
+  c.fillStyle = pat || "#4b6e30"; c.fillRect(cx - hw, cy - hh, hw * 2, hh * 2);
+  c.fillStyle = "rgba(98,138,58,0.35)"; c.fillRect(cx - hw, cy - hh, hw * 2, hh * 2);
+  // inner shadow from curb
+  c.strokeStyle = "rgba(20,30,12,0.45)"; c.lineWidth = 5; diamond(0, 1, inset, inset); c.stroke();
+  // grass tufts
+  for (var gi = 0; gi < 70; gi++) {
+    var gx = cx + (rnd() - 0.5) * hw * 1.5, gy = cy + (rnd() - 0.5) * hh * 1.5;
+    if (Math.abs(gx - cx) / hw + Math.abs(gy - cy) / hh > inset * 0.95) continue;
+    c.strokeStyle = rnd() < 0.5 ? "rgba(150,190,84,0.7)" : "rgba(52,86,32,0.6)"; c.lineWidth = 1.1;
+    c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx + (rnd() - 0.5) * 3, gy - 4 - rnd() * 3); c.stroke();
+  }
+  // wildflowers: yellow, white, red
+  var fcols = ["#f6d64a", "#fbf7ea", "#e0483e", "#f6d64a", "#fbf7ea"];
+  for (var fi = 0; fi < 46; fi++) {
+    var fx = cx + (rnd() - 0.5) * hw * 1.5, fy = cy + (rnd() - 0.5) * hh * 1.5;
+    if (Math.abs(fx - cx) / hw + Math.abs(fy - cy) / hh > inset * 0.92) continue;
+    var col = fcols[Math.floor(rnd() * fcols.length)];
+    c.fillStyle = "rgba(0,0,0,0.25)"; c.beginPath(); c.arc(fx + 0.8, fy + 1, 2.2, 0, Math.PI * 2); c.fill();
+    c.fillStyle = col;
+    for (var pp = 0; pp < 4; pp++) { var pa = pp * Math.PI / 2 + 0.4; c.beginPath(); c.arc(fx + Math.cos(pa) * 1.6, fy + Math.sin(pa) * 1.4, 1.5, 0, Math.PI * 2); c.fill(); }
+    c.fillStyle = col === "#f6d64a" ? "#fff3b0" : "#f2b632";
+    c.beginPath(); c.arc(fx, fy, 1.1, 0, Math.PI * 2); c.fill();
+  }
+  c.restore();
+  // curb top inner lip highlight
+  c.strokeStyle = "rgba(255,250,235,0.55)"; c.lineWidth = 1.4; diamond(0, 0, inset + 0.02, inset + 0.02); c.stroke();
+  c.restore();
+}
+
+function lm179NoticeBoard(c, x, y) {
+  c.save();
+  // shadow
+  c.fillStyle = "rgba(40,28,16,0.38)";
+  c.beginPath(); c.moveTo(x - 30, y + 4); c.lineTo(x + 34, y + 4); c.lineTo(x + 70, y + 22); c.lineTo(x + 6, y + 22); c.closePath(); c.fill();
+  // legs
+  c.fillStyle = "#5a3b22"; c.fillRect(x - 26, y - 34, 6, 38); c.fillRect(x + 20, y - 34, 6, 38);
+  c.fillStyle = "#3b2514"; c.fillRect(x - 22, y - 34, 2, 38); c.fillRect(x + 24, y - 34, 2, 38);
+  // board
+  var bg = c.createLinearGradient(x - 36, y - 84, x + 36, y - 30);
+  bg.addColorStop(0, "#9a6a3c"); bg.addColorStop(1, "#6e4726");
+  c.fillStyle = bg; c.fillRect(x - 36, y - 82, 72, 52);
+  c.strokeStyle = "#3a2412"; c.lineWidth = 3; c.strokeRect(x - 36, y - 82, 72, 52);
+  c.strokeStyle = "rgba(255,220,170,0.25)"; c.lineWidth = 1;
+  for (var pl = 1; pl < 4; pl++) { c.beginPath(); c.moveTo(x - 34, y - 82 + pl * 13); c.lineTo(x + 34, y - 82 + pl * 13); c.stroke(); }
+  // little roof
+  c.fillStyle = "#5b3a20"; c.beginPath(); c.moveTo(x - 42, y - 82); c.lineTo(x, y - 96); c.lineTo(x + 42, y - 82); c.closePath(); c.fill();
+  c.strokeStyle = "#2c1a0c"; c.lineWidth = 1.5; c.stroke();
+  // pinned papers
+  c.fillStyle = "#efe3c4"; c.fillRect(x - 28, y - 76, 22, 28); c.fillRect(x + 2, y - 74, 24, 20);
+  c.fillStyle = "#e2d2aa"; c.fillRect(x - 4, y - 50, 26, 16);
+  c.strokeStyle = "rgba(90,70,40,0.6)"; c.lineWidth = 0.8;
+  for (var ln = 0; ln < 4; ln++) { c.beginPath(); c.moveTo(x - 25, y - 71 + ln * 5); c.lineTo(x - 9, y - 71 + ln * 5); c.stroke(); }
+  c.fillStyle = "#b3261e"; c.beginPath(); c.arc(x - 17, y - 76, 1.6, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(x + 14, y - 74, 1.6, 0, Math.PI * 2); c.fill();
+  c.restore();
+}
+
+function lm179Chest(c, x, y, s) {
+  s = s || 1;
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = "rgba(40,28,16,0.38)";
+  c.beginPath(); c.ellipse(8, 4, 26, 9, 0, 0, Math.PI * 2); c.fill();
+  // body
+  var bg = c.createLinearGradient(0, -16, 0, 2);
+  bg.addColorStop(0, "#8a5a2e"); bg.addColorStop(1, "#5a371a");
+  c.fillStyle = bg; c.fillRect(-20, -16, 40, 18);
+  // lid
+  c.fillStyle = "#9c6836"; c.beginPath(); c.moveTo(-21, -16); c.quadraticCurveTo(0, -34, 21, -16); c.closePath(); c.fill();
+  c.strokeStyle = "#2e1c0e"; c.lineWidth = 1.6;
+  c.strokeRect(-20, -16, 40, 18);
+  c.beginPath(); c.moveTo(-21, -16); c.quadraticCurveTo(0, -34, 21, -16); c.stroke();
+  // iron bands
+  c.fillStyle = "#3c3a3a"; c.fillRect(-14, -27, 4, 29); c.fillRect(10, -27, 4, 29);
+  c.fillStyle = "#6a6662"; c.fillRect(-14, -27, 1.4, 29); c.fillRect(10, -27, 1.4, 29);
+  c.fillStyle = "#2a2828"; c.fillRect(-21, -17.5, 42, 3);
+  // lock
+  c.fillStyle = "#d8b25a"; c.fillRect(-3.5, -18, 7, 8); c.strokeStyle = "#5a3e10"; c.lineWidth = 1; c.strokeRect(-3.5, -18, 7, 8);
+  c.restore();
+}
+
+function lm179Crate(c, x, y, s) {
+  s = s || 1;
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = "rgba(40,28,16,0.36)"; c.beginPath(); c.ellipse(7, 3, 20, 7, 0, 0, Math.PI * 2); c.fill();
+  // front face
+  c.fillStyle = "#a9773f"; c.fillRect(-16, -24, 32, 24);
+  // top face
+  c.fillStyle = "#c6935a"; c.beginPath(); c.moveTo(-16, -24); c.lineTo(-8, -32); c.lineTo(24, -32); c.lineTo(16, -24); c.closePath(); c.fill();
+  // right face
+  c.fillStyle = "#7d5529"; c.beginPath(); c.moveTo(16, -24); c.lineTo(24, -32); c.lineTo(24, -8); c.lineTo(16, 0); c.closePath(); c.fill();
+  c.strokeStyle = "#4a2e14"; c.lineWidth = 1.6;
+  c.strokeRect(-16, -24, 32, 24);
+  c.beginPath(); c.moveTo(-16, -24); c.lineTo(16, 0); c.moveTo(16, -24); c.lineTo(-16, 0); c.stroke();
+  c.strokeStyle = "#5a3a1a"; c.strokeRect(-13, -21, 26, 18);
+  c.restore();
+}
+
+function lm179Barrel(c, x, y) {
+  c.save();
+  c.fillStyle = "rgba(40,28,16,0.36)"; c.beginPath(); c.ellipse(6, 3, 14, 5, 0, 0, Math.PI * 2); c.fill();
+  var bg = c.createLinearGradient(x - 11, 0, x + 11, 0);
+  bg.addColorStop(0, "#6e4724"); bg.addColorStop(0.4, "#a26e3a"); bg.addColorStop(1, "#5a381a");
+  c.fillStyle = bg; c.beginPath();
+  c.moveTo(x - 10, y - 26); c.quadraticCurveTo(x - 13, y - 13, x - 10, y); c.lineTo(x + 10, y); c.quadraticCurveTo(x + 13, y - 13, x + 10, y - 26); c.closePath(); c.fill();
+  c.fillStyle = "#b98a52"; c.beginPath(); c.ellipse(x, y - 26, 10, 4, 0, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = "#3a3a3c"; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(x - 11.5, y - 20); c.lineTo(x + 11.5, y - 20); c.moveTo(x - 11.5, y - 6); c.lineTo(x + 11.5, y - 6); c.stroke();
+  c.restore();
+}
+
+function lm179Rug(c, x, y, w, h, col) {
+  c.save();
+  c.fillStyle = "rgba(40,28,16,0.25)"; c.fillRect(x + 4, y + 4, w, h);
+  c.fillStyle = col; c.fillRect(x, y, w, h);
+  c.strokeStyle = "#d8b46a"; c.lineWidth = 2; c.strokeRect(x + 3, y + 3, w - 6, h - 6);
+  c.strokeStyle = "rgba(240,220,170,0.45)"; c.lineWidth = 1; c.strokeRect(x + 7, y + 7, w - 14, h - 14);
+  c.restore();
+}
+
+// Grand central rune-inscribed stone cross obelisk fountain
+function lm179CrossFountain(c, cx, cy, t) {
+  c.save();
+  // outer paved ring shadow
+  c.fillStyle = "rgba(40,28,16,0.30)"; c.beginPath(); c.ellipse(cx + 8, cy + 10, 112, 60, 0, 0, Math.PI * 2); c.fill();
+  // outer circular stone plaza ring
+  var og = c.createRadialGradient(cx - 30, cy - 20, 20, cx, cy, 112);
+  og.addColorStop(0, "#d3c6ad"); og.addColorStop(1, "#a8987c");
+  c.fillStyle = og; c.beginPath(); c.ellipse(cx, cy + 2, 108, 58, 0, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = "#6e5f4a"; c.lineWidth = 2; c.stroke();
+  // radial paving joints
+  c.strokeStyle = "rgba(94,77,59,0.55)"; c.lineWidth = 1.2;
+  for (var rj = 0; rj < 24; rj++) {
+    var a = rj / 24 * Math.PI * 2;
+    c.beginPath(); c.moveTo(cx + Math.cos(a) * 84, cy + 2 + Math.sin(a) * 45); c.lineTo(cx + Math.cos(a) * 108, cy + 2 + Math.sin(a) * 58); c.stroke();
+  }
+  // rune ring band
+  c.fillStyle = "#8d8170"; c.beginPath(); c.ellipse(cx, cy, 84, 45, 0, 0, Math.PI * 2); c.fill();
+  var rg = c.createLinearGradient(cx - 80, cy - 40, cx + 80, cy + 40);
+  rg.addColorStop(0, "#c9bea9"); rg.addColorStop(0.5, "#b3a894"); rg.addColorStop(1, "#8f8472");
+  c.fillStyle = rg; c.beginPath(); c.ellipse(cx, cy - 2, 82, 43, 0, 0, Math.PI * 2); c.fill();
+  // golden-bronze glyphs
+  c.save();
+  c.strokeStyle = "#b8863a"; c.fillStyle = "#c99846"; c.lineWidth = 1.6;
+  for (var gi = 0; gi < 20; gi++) {
+    var ga = gi / 20 * Math.PI * 2 + 0.08;
+    var gx = cx + Math.cos(ga) * 72, gy = cy - 1 + Math.sin(ga) * 37.5;
+    c.save(); c.translate(gx, gy); c.rotate(ga + Math.PI / 2); c.scale(1, 0.62);
+    c.beginPath();
+    var kind = gi % 4;
+    if (kind === 0) { c.moveTo(0, -4); c.lineTo(0, 4); c.moveTo(-3, -1); c.lineTo(3, -1); }
+    else if (kind === 1) { c.moveTo(-3, 4); c.lineTo(0, -4); c.lineTo(3, 4); c.moveTo(-2, 1); c.lineTo(2, 1); }
+    else if (kind === 2) { c.arc(0, 0, 3, 0.3, Math.PI * 1.7); c.moveTo(0, 0); c.lineTo(3, -3); }
+    else { c.moveTo(-3, -3); c.lineTo(3, -3); c.lineTo(0, 4); c.closePath(); }
+    c.stroke();
+    c.restore();
+  }
+  c.restore();
+  // basin outer wall (front thickness)
+  c.fillStyle = "#7f7566"; c.beginPath(); c.ellipse(cx, cy + 4, 62, 33, 0, 0, Math.PI * 2); c.fill();
+  var bgw = c.createLinearGradient(cx, cy - 30, cx, cy + 34);
+  bgw.addColorStop(0, "#cfc6b6"); bgw.addColorStop(1, "#9a9080");
+  c.fillStyle = bgw; c.beginPath(); c.ellipse(cx, cy - 2, 62, 33, 0, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = "#5e554a"; c.lineWidth = 1.6; c.stroke();
+  // turquoise water
+  var wg = c.createRadialGradient(cx - 10, cy - 8, 4, cx, cy - 3, 54);
+  wg.addColorStop(0, "#7fe6da"); wg.addColorStop(0.45, "#55d1c4"); wg.addColorStop(1, "#2ea79c");
+  c.fillStyle = wg; c.beginPath(); c.ellipse(cx, cy - 3, 52, 26, 0, 0, Math.PI * 2); c.fill();
+  c.save(); c.beginPath(); c.ellipse(cx, cy - 3, 52, 26, 0, 0, Math.PI * 2); c.clip();
+  c.strokeStyle = "rgba(230,255,250,0.45)"; c.lineWidth = 1.2;
+  for (var wv = 0; wv < 5; wv++) {
+    var wy = cy - 18 + wv * 7;
+    c.beginPath();
+    for (var wx = cx - 54; wx <= cx + 54; wx += 6) c.lineTo(wx, wy + Math.sin(wx * 0.12 + t * 2.2 + wv) * 1.6);
+    c.stroke();
+  }
+  c.restore();
+  // ripples
+  var rip = (t * 0.6) % 1;
+  c.strokeStyle = "rgba(235,255,252," + (0.7 * (1 - rip)).toFixed(2) + ")"; c.lineWidth = 1.5;
+  c.beginPath(); c.ellipse(cx, cy - 3, 14 + rip * 34, 7 + rip * 17, 0, 0, Math.PI * 2); c.stroke();
+
+  // diagonal sunlight shadow of the obelisk across the plaza (down-right)
+  c.save();
+  c.fillStyle = "rgba(46,32,18,0.30)";
+  c.beginPath();
+  c.moveTo(cx - 9, cy + 2); c.lineTo(cx + 9, cy + 2);
+  c.lineTo(cx + 118, cy + 52); c.lineTo(cx + 150, cy + 44);
+  c.lineTo(cx + 142, cy + 36); c.lineTo(cx + 112, cy + 44);
+  c.lineTo(cx + 104, cy + 30); c.lineTo(cx + 76, cy + 38);
+  c.lineTo(cx + 12, cy - 4);
+  c.closePath(); c.fill();
+  c.restore();
+
+  // pedestal
+  c.fillStyle = "#8a8072"; c.fillRect(cx - 17, cy - 16, 34, 16);
+  c.fillStyle = "#bdb3a2"; c.fillRect(cx - 17, cy - 20, 34, 8);
+  c.strokeStyle = "#5a5248"; c.lineWidth = 1.2; c.strokeRect(cx - 17, cy - 20, 34, 20);
+  c.fillStyle = "#a89e8e"; c.fillRect(cx - 13, cy - 30, 26, 11);
+  c.fillStyle = "#cfc6b6"; c.fillRect(cx - 13, cy - 32, 26, 4);
+
+  // tall weathered stone cross obelisk
+  var top = cy - 150, shaftW = 15;
+  // shaft right (shaded) & left (lit) faces
+  var sg = c.createLinearGradient(cx - shaftW / 2, 0, cx + shaftW / 2, 0);
+  sg.addColorStop(0, "#d8d0c2"); sg.addColorStop(0.45, "#bdb4a4"); sg.addColorStop(1, "#8d8476");
+  c.fillStyle = sg;
+  c.beginPath();
+  c.moveTo(cx - shaftW / 2, cy - 30); c.lineTo(cx - shaftW / 2 + 1.5, top + 16); c.lineTo(cx, top + 8); c.lineTo(cx + shaftW / 2 - 1.5, top + 16); c.lineTo(cx + shaftW / 2, cy - 30);
+  c.closePath(); c.fill();
+  c.strokeStyle = "#5e564b"; c.lineWidth = 1.3; c.stroke();
+  // cross arm
+  var armY = top + 42, armHW = 46, armH = 17;
+  var ag = c.createLinearGradient(0, armY - armH / 2, 0, armY + armH / 2);
+  ag.addColorStop(0, "#d6cec0"); ag.addColorStop(1, "#968d7e");
+  c.fillStyle = ag; c.fillRect(cx - armHW, armY - armH / 2, armHW * 2, armH);
+  c.strokeStyle = "#5e564b"; c.lineWidth = 1.3; c.strokeRect(cx - armHW, armY - armH / 2, armHW * 2, armH);
+  c.fillStyle = "#7d7468"; c.fillRect(cx - armHW, armY + armH / 2, armHW * 2, 3);
+  // carved line details & weathering
+  c.strokeStyle = "rgba(80,72,62,0.55)"; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(cx, top + 14); c.lineTo(cx, cy - 32); c.stroke();
+  c.strokeStyle = "rgba(255,250,235,0.45)";
+  c.beginPath(); c.moveTo(cx - shaftW / 2 + 2, top + 20); c.lineTo(cx - shaftW / 2 + 2, cy - 32); c.stroke();
+  c.fillStyle = "rgba(96,120,60,0.30)"; c.beginPath(); c.ellipse(cx + 4, cy - 44, 3, 6, 0.2, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "rgba(90,80,66,0.35)"; c.fillRect(cx - 4, top + 70, 5, 1.2); c.fillRect(cx + 1, top + 96, 4, 1.2);
+  // small carved emblem at crossing
+  c.strokeStyle = "#8a6a2e"; c.lineWidth = 1.4; c.beginPath(); c.arc(cx, armY, 4.5, 0, Math.PI * 2); c.stroke();
+
+  // water spout sparkle at pedestal base
+  c.fillStyle = "rgba(220,255,250,0.75)";
+  for (var sp = 0; sp < 6; sp++) {
+    var sa = t * 3 + sp * 1.05;
+    c.beginPath(); c.arc(cx + Math.cos(sa) * (18 + sp * 2), cy - 6 + Math.sin(sa) * 6 + Math.abs(Math.sin(t * 4 + sp)) * -4, 1.5, 0, Math.PI * 2); c.fill();
+  }
+  c.restore();
+}
+
+// Isometric 2.5D village NPC figure (procedural, role-coloured)
+function lm179NpcFigure(c, vn, t) {
+  var x = vn.x, y = vn.y + 14;
+  var role = vn.id;
+  var robe = { shop: "#7a4a2a", enchant: "#4a3a34", gacha: "#4c2f78", portal: "#234a78" }[role] || "#6a4a30";
+  var robeHi = { shop: "#a8703e", enchant: "#6e5a50", gacha: "#7450a8", portal: "#3a6aa8" }[role] || "#8a6a40";
+  var bob = Math.sin(t * 2.2 + x * 0.01) * 0.8;
+  c.save();
+  // contact shadow + angled sunlight shadow
+  lm179ContactShadow(c, x, y, 20, 1.0);
+  c.translate(0, bob);
+  // legs / boots
+  c.fillStyle = "#2e2218"; c.fillRect(x - 8, y - 12, 6, 12); c.fillRect(x + 2, y - 12, 6, 12);
+  // body robe / apron
+  var bg = c.createLinearGradient(x - 14, 0, x + 14, 0);
+  bg.addColorStop(0, robeHi); bg.addColorStop(0.55, robe); bg.addColorStop(1, lm179Shade(robe, -0.3));
+  c.fillStyle = bg;
+  c.beginPath();
+  c.moveTo(x - 10, y - 40); c.lineTo(x + 10, y - 40); c.lineTo(x + 14, y - 10); c.lineTo(x - 14, y - 10); c.closePath(); c.fill();
+  c.strokeStyle = "rgba(20,12,8,0.7)"; c.lineWidth = 1.2; c.stroke();
+  if (role === "shop") { c.fillStyle = "#e8dcc0"; c.fillRect(x - 7, y - 36, 14, 25); c.fillStyle = "#c9b894"; c.fillRect(x - 7, y - 24, 14, 1.5); }
+  if (role === "enchant") { c.fillStyle = "#5a3a22"; c.fillRect(x - 9, y - 38, 18, 27); c.fillStyle = "#8a6a3a"; c.fillRect(x - 9, y - 30, 18, 2); }
+  // belt
+  c.fillStyle = "#3a2614"; c.fillRect(x - 12, y - 24, 24, 3.5);
+  c.fillStyle = "#d8b25a"; c.fillRect(x - 2, y - 24.5, 4, 4.5);
+  // arms
+  c.fillStyle = robe; c.fillRect(x - 16, y - 39, 5.5, 18); c.fillRect(x + 10.5, y - 39, 5.5, 18);
+  c.fillStyle = "#e2b890"; c.beginPath(); c.arc(x - 13, y - 20, 3, 0, Math.PI * 2); c.arc(x + 13, y - 20, 3, 0, Math.PI * 2); c.fill();
+  // shoulders highlight
+  c.fillStyle = "rgba(255,236,200,0.35)"; c.fillRect(x - 10, y - 40, 8, 2);
+  // neck + head
+  c.fillStyle = "#d8a880"; c.fillRect(x - 3, y - 44, 6, 5);
+  c.fillStyle = "#ecc098"; c.beginPath(); c.ellipse(x, y - 50, 7.5, 8.5, 0, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = "rgba(60,36,20,0.6)"; c.lineWidth = 1; c.stroke();
+  c.fillStyle = "#2a1a10"; c.fillRect(x - 4, y - 51, 1.8, 2.2); c.fillRect(x + 2.2, y - 51, 1.8, 2.2);
+  // hair / headwear by role
+  if (role === "gacha") {
+    c.fillStyle = "#3a2460"; c.beginPath(); c.moveTo(x - 11, y - 54); c.lineTo(x, y - 74); c.lineTo(x + 11, y - 54); c.closePath(); c.fill();
+    c.fillStyle = "#5a3a88"; c.beginPath(); c.ellipse(x, y - 54, 12, 3.5, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#d8c8e8"; c.fillRect(x - 5, y - 47, 10, 6);
+  } else if (role === "portal") {
+    c.fillStyle = "#d8d2c8"; c.beginPath(); c.arc(x, y - 54, 7.8, Math.PI, 0); c.fill();
+    c.fillStyle = "#c8c0b4"; c.fillRect(x - 6, y - 48, 12, 8);
+    c.fillStyle = "#1e3c66"; c.fillRect(x - 9, y - 56, 18, 3);
+  } else if (role === "enchant") {
+    c.fillStyle = "#4a3020"; c.beginPath(); c.arc(x, y - 54, 7.6, Math.PI, 0); c.fill();
+    c.fillStyle = "#6a4a30"; c.fillRect(x - 5, y - 47, 10, 5);
+  } else {
+    c.fillStyle = "#8a8a90"; c.beginPath(); c.arc(x, y - 54, 7.8, Math.PI, 0); c.fill();
+    c.fillStyle = "#9a9aa0"; c.fillRect(x - 5.5, y - 47, 11, 6);
+  }
+  // held prop
+  if (role === "enchant") {
+    c.strokeStyle = "#6a4422"; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x + 13, y - 20); c.lineTo(x + 20, y - 40); c.stroke();
+    c.fillStyle = "#8a8e96"; c.fillRect(x + 14, y - 46, 13, 7); c.fillStyle = "#c0c4cc"; c.fillRect(x + 14, y - 46, 13, 2);
+  } else if (role === "portal") {
+    c.strokeStyle = "#7a5a30"; c.lineWidth = 2.2; c.beginPath(); c.moveTo(x + 14, y - 4); c.lineTo(x + 17, y - 58); c.stroke();
+    var gl = 0.6 + Math.sin(t * 3) * 0.3;
+    c.fillStyle = "rgba(120,220,255," + gl.toFixed(2) + ")"; c.beginPath(); c.arc(x + 17, y - 61, 4.5, 0, Math.PI * 2); c.fill();
+  } else if (role === "gacha") {
+    var gl2 = 0.5 + Math.sin(t * 2.6) * 0.3;
+    c.fillStyle = "rgba(210,140,255," + gl2.toFixed(2) + ")"; c.beginPath(); c.arc(x + 13, y - 24, 4, 0, Math.PI * 2); c.fill();
+  }
+  c.restore();
+}
+
+function lm179ContactShadow(c, x, y, r, strength) {
+  c.save();
+  // angled sunlight drop shadow (down-right)
+  c.translate(x + r * 0.55, y + r * 0.18);
+  c.rotate(0.38);
+  var dg = c.createRadialGradient(0, 0, 1, 0, 0, r * 1.5);
+  dg.addColorStop(0, "rgba(40,28,16," + (0.34 * strength).toFixed(2) + ")");
+  dg.addColorStop(1, "rgba(40,28,16,0)");
+  c.fillStyle = dg; c.beginPath(); c.ellipse(0, 0, r * 1.5, r * 0.42, 0, 0, Math.PI * 2); c.fill();
+  c.restore();
+  c.save();
+  var sg = c.createRadialGradient(x, y, 1, x, y, r);
+  sg.addColorStop(0, "rgba(20,14,8," + (0.62 * strength).toFixed(2) + ")");
+  sg.addColorStop(0.6, "rgba(20,14,8," + (0.30 * strength).toFixed(2) + ")");
+  sg.addColorStop(1, "rgba(20,14,8,0)");
+  c.fillStyle = sg; c.beginPath(); c.ellipse(x, y, r, r * 0.38, 0, 0, Math.PI * 2); c.fill();
+  c.restore();
+}
+
+// Lineage M reddish-brown rounded-square NPC function badge
+function lm179NpcBadge(c, x, y, kind) {
+  var s = 28, r = 6;
+  c.save();
+  c.shadowColor = "rgba(0,0,0,0.55)"; c.shadowBlur = 5; c.shadowOffsetY = 2;
+  var bg = c.createLinearGradient(x, y - s / 2, x, y + s / 2);
+  bg.addColorStop(0, "#a2483a"); bg.addColorStop(1, "#7a3026");
+  c.fillStyle = bg;
+  c.beginPath();
+  if (c.roundRect) c.roundRect(x - s / 2, y - s / 2, s, s, r); else c.rect(x - s / 2, y - s / 2, s, s);
+  c.fill();
+  c.shadowBlur = 0; c.shadowOffsetY = 0;
+  c.strokeStyle = "#e0b973"; c.lineWidth = 1.6; c.stroke();
+  c.strokeStyle = "rgba(40,16,10,0.8)"; c.lineWidth = 1;
+  c.beginPath();
+  if (c.roundRect) c.roundRect(x - s / 2 - 1, y - s / 2 - 1, s + 2, s + 2, r + 1); else c.rect(x - s / 2 - 1, y - s / 2 - 1, s + 2, s + 2);
+  c.stroke();
+  c.fillStyle = "#ffffff"; c.strokeStyle = "#ffffff"; c.lineWidth = 1.6; c.lineCap = "round"; c.lineJoin = "round";
+  if (kind === "bag") {
+    c.beginPath(); if (c.roundRect) c.roundRect(x - 6, y - 3, 12, 9, 2); else c.rect(x - 6, y - 3, 12, 9); c.fill();
+    c.beginPath(); c.arc(x, y - 3, 3.6, Math.PI, 0); c.stroke();
+    c.fillStyle = "#8b3a2e"; c.fillRect(x - 1.2, y, 2.4, 3);
+  } else if (kind === "chest") {
+    c.fillRect(x - 6.5, y - 1, 13, 7);
+    c.beginPath(); c.moveTo(x - 6.5, y - 1.5); c.quadraticCurveTo(x, y - 9, x + 6.5, y - 1.5); c.closePath(); c.fill();
+    c.fillStyle = "#8b3a2e"; c.fillRect(x - 1.2, y - 2, 2.4, 4);
+  } else if (kind === "sword") {
+    c.save(); c.translate(x, y); c.rotate(Math.PI / 4);
+    c.fillRect(-1.3, -9, 2.6, 13);
+    c.fillRect(-4.5, 3.5, 9, 2);
+    c.fillRect(-1, 5.5, 2, 3.5);
+    c.restore();
+  } else if (kind === "scroll") {
+    c.fillRect(x - 5, y - 6, 10, 12);
+    c.fillStyle = "#8b3a2e"; c.fillRect(x - 3, y - 3.5, 6, 1.2); c.fillRect(x - 3, y - 0.5, 6, 1.2); c.fillRect(x - 3, y + 2.5, 4, 1.2);
+    c.fillStyle = "#ffffff"; c.fillRect(x - 6.5, y - 7.5, 13, 2.4); c.fillRect(x - 6.5, y + 5, 13, 2.4);
+  } else if (kind === "portal") {
+    c.lineWidth = 2; c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.arc(x, y, 2.2, 0, Math.PI * 2); c.fill();
+  } else { // Q
+    c.font = "900 16px serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText("Q", x, y + 1);
+    c.textBaseline = "alphabetic";
+  }
+  c.restore();
+}
+
 function renderVillage(vw, vh) {
   var p = G.player;
   p.x = clamp(p.x, 220, 1020); p.y = clamp(p.y, 175, 705);
@@ -7073,130 +7585,109 @@ function renderVillage(vw, vh) {
   var cx = 620, cy = 430;
   var t = G.time || 0;
 
-  // Lush Deep-Green Silver Knight Meadow Surroundings
-  ctx.fillStyle = "#1d3122"; ctx.fillRect(0, 0, vw, vh);
+  // v1.79c: warm sunlit meadow surround
+  ctx.fillStyle = "#5d7f3a"; ctx.fillRect(0, 0, vw, vh);
   ctx.save(); ctx.translate(-ox, -oy);
 
-  // Textured meadow grass & perimeter dirt
-  for (var my = -40; my < 920; my += 64) {
-    for (var mx = -40; mx < 1300; mx += 64) {
-      var gh = ((mx * 17 + my * 29) % 9);
-      ctx.fillStyle = "rgb(" + (30 + gh) + "," + (54 + gh * 2) + "," + (34 + gh) + ")";
-      ctx.fillRect(mx, my, 63, 63);
-    }
-  }
+  var grassPat = ctx.createPattern(lm179GrassTexture(), "repeat");
+  ctx.fillStyle = grassPat || "#5d7f3a";
+  ctx.fillRect(-600, -600, 2500, 2100);
+  ctx.fillStyle = "rgba(40,70,24,0.18)"; ctx.fillRect(-600, -600, 2500, 2100);
 
-  // Outer Low Stone Wall & Wooden Picket Fence around Silver Knight Town (2.5D thickness + shadow)
+  // Outer low stone wall around Silver Knight Town
   var wx0 = 175, wy0 = 125, ww = 890, wh = 620;
-  ctx.fillStyle = "rgba(0,0,0,0.42)";
-  ctx.fillRect(wx0 + 10, wy0 + wh, ww, 16);
-  ctx.fillStyle = "#5c5750"; ctx.strokeStyle = "#2b2722"; ctx.lineWidth = 4;
-  ctx.strokeRect(wx0, wy0, ww, wh);
-  // Corner Stone Watch Pillars
+  ctx.fillStyle = "rgba(40,28,16,0.35)";
+  ctx.fillRect(wx0 + 10, wy0 + wh, ww + 8, 16);
+  ctx.fillStyle = "#9a9080"; ctx.fillRect(wx0 - 8, wy0 - 8, ww + 16, wh + 16);
+  ctx.strokeStyle = "#5e564a"; ctx.lineWidth = 3;
+  ctx.strokeRect(wx0 - 8, wy0 - 8, ww + 16, wh + 16);
   var pillars = [[wx0, wy0], [wx0 + ww, wy0], [wx0, wy0 + wh], [wx0 + ww, wy0 + wh]];
   for (var pi = 0; pi < pillars.length; pi++) {
-    ctx.fillStyle = "#7a7368"; ctx.fillRect(pillars[pi][0] - 14, pillars[pi][1] - 18, 28, 32);
-    ctx.strokeStyle = "#28241f"; ctx.lineWidth = 2; ctx.strokeRect(pillars[pi][0] - 14, pillars[pi][1] - 18, 28, 32);
+    ctx.fillStyle = "rgba(40,28,16,0.35)"; ctx.fillRect(pillars[pi][0] - 8, pillars[pi][1] - 10, 30, 34);
+    var pg2 = ctx.createLinearGradient(pillars[pi][0] - 16, 0, pillars[pi][0] + 16, 0);
+    pg2.addColorStop(0, "#d2cabd"); pg2.addColorStop(1, "#8e8678");
+    ctx.fillStyle = pg2; ctx.fillRect(pillars[pi][0] - 16, pillars[pi][1] - 20, 32, 36);
+    ctx.strokeStyle = "#4e463c"; ctx.lineWidth = 2; ctx.strokeRect(pillars[pi][0] - 16, pillars[pi][1] - 20, 32, 36);
   }
 
-  // Warm Ancient Cobblestone Central Plaza (Silver Knight Square)
+  // Warm sandy-beige weathered cobblestone plaza (pre-rendered seamless texture)
   var px0 = 205, py0 = 155, pw = 830, ph = 560;
-  for (var gy = py0; gy < py0 + ph; gy += 46) {
-    for (var gx = px0; gx < px0 + pw; gx += 46) {
-      var hash = ((gx * 13 + gy * 31) % 7) * 3;
-      ctx.fillStyle = "rgb(" + (98 + hash) + "," + (89 + hash) + "," + (76 + hash) + ")";
-      ctx.fillRect(gx, gy, 45, 45);
-      ctx.strokeStyle = "rgba(38,30,22,0.42)"; ctx.lineWidth = 1; ctx.strokeRect(gx, gy, 45, 45);
-    }
-  }
+  ctx.save();
+  ctx.beginPath(); ctx.rect(px0 - 6, py0 - 6, pw + 12, ph + 12); ctx.clip();
+  var cobPat = ctx.createPattern(lm179CobbleTexture(), "repeat");
+  ctx.fillStyle = cobPat || "#b8a487";
+  ctx.fillRect(px0 - 6, py0 - 6, pw + 12, ph + 12);
+  // warm sunlight pooling from upper-left
+  var sunG = ctx.createRadialGradient(px0 + 180, py0 + 80, 40, cx, cy, 620);
+  sunG.addColorStop(0, "rgba(255,240,200,0.20)");
+  sunG.addColorStop(0.55, "rgba(255,226,170,0.05)");
+  sunG.addColorStop(1, "rgba(80,56,30,0.16)");
+  ctx.fillStyle = sunG; ctx.fillRect(px0 - 6, py0 - 6, pw + 12, ph + 12);
+  ctx.restore();
 
-  // Wide Cross Stone-Brick Avenues (North-South & East-West)
-  ctx.fillStyle = "#b5a489";
-  ctx.fillRect(cx - 56, py0, 112, ph);
-  ctx.fillRect(px0, cy - 52, pw, 104);
-  ctx.strokeStyle = "#6e5c44"; ctx.lineWidth = 3;
-  ctx.strokeRect(cx - 56, py0, 112, ph);
-  ctx.strokeRect(px0, cy - 52, pw, 104);
-  // Royal Silver-Blue Knight Banner Carpet on Central Cross
-  ctx.fillStyle = "rgba(34, 72, 128, 0.42)";
-  ctx.fillRect(cx - 32, py0 + 24, 64, ph - 48);
-  ctx.fillRect(px0 + 24, cy - 28, pw - 48, 56);
-  ctx.strokeStyle = "rgba(232, 202, 118, 0.72)"; ctx.lineWidth = 2;
-  ctx.strokeRect(cx - 32, py0 + 24, 64, ph - 48);
-  ctx.strokeRect(px0 + 24, cy - 28, pw - 48, 56);
+  // Lighter paved cross avenues (subtle, same stone family)
+  ctx.save();
+  ctx.globalAlpha = 0.16; ctx.fillStyle = "#f1e2c2";
+  ctx.fillRect(cx - 58, py0, 116, ph);
+  ctx.fillRect(px0, cy - 54, pw, 108);
+  ctx.globalAlpha = 0.35; ctx.strokeStyle = "#6e5c44"; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 58, py0); ctx.lineTo(cx - 58, cy - 54); ctx.moveTo(cx - 58, cy + 54); ctx.lineTo(cx - 58, py0 + ph);
+  ctx.moveTo(cx + 58, py0); ctx.lineTo(cx + 58, cy - 54); ctx.moveTo(cx + 58, cy + 54); ctx.lineTo(cx + 58, py0 + ph);
+  ctx.moveTo(px0, cy - 54); ctx.lineTo(cx - 58, cy - 54); ctx.moveTo(cx + 58, cy - 54); ctx.lineTo(px0 + pw, cy - 54);
+  ctx.moveTo(px0, cy + 54); ctx.lineTo(cx - 58, cy + 54); ctx.moveTo(cx + 58, cy + 54); ctx.lineTo(px0 + pw, cy + 54);
+  ctx.stroke();
+  ctx.restore();
 
-  // Flower Beds along the Plaza Edges
-  var flowers = [[465, 345], [775, 345], [465, 515], [775, 515]];
-  for (var fli = 0; fli < flowers.length; fli++) {
-    var fx0 = flowers[fli][0], fy0 = flowers[fli][1];
-    ctx.fillStyle = "#2d5a2e"; ctx.beginPath(); ctx.ellipse(fx0, fy0, 26, 14, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#6b5a45"; ctx.lineWidth = 2.5; ctx.stroke();
-    var fCols = ["#f472b6", "#facc15", "#60a5fa", "#fb7185"];
-    for (var fb = 0; fb < 5; fb++) {
-      ctx.fillStyle = fCols[(fli + fb) % fCols.length];
-      ctx.beginPath(); ctx.arc(fx0 - 14 + fb * 7, fy0 + (fb % 2 ? -3 : 3), 3.2, 0, Math.PI * 2); ctx.fill();
-    }
-  }
+  // Isometric carved-stone flowerbeds with wildflowers (four quadrants)
+  lm179FlowerBed(ctx, 470, 318, 62, 40, 11);
+  lm179FlowerBed(ctx, 772, 318, 62, 40, 23);
+  lm179FlowerBed(ctx, 470, 548, 62, 40, 37);
+  lm179FlowerBed(ctx, 772, 548, 62, 40, 41);
 
-  // Medieval Silver Knight Town Houses behind the 4 classic facilities
+  // Town houses behind the facilities
   drawMedievalHouse(ctx, cx - 315, cy - 240, 130, 82, "#8f2d24", "商店", false);
   drawMedievalHouse(ctx, cx + 185, cy - 240, 130, 82, "#6e3422", "鐵匠鋪", true);
   drawMedievalHouse(ctx, cx - 315, cy + 205, 130, 76, "#4d2b78", "祭壇", false);
   drawMedievalHouse(ctx, cx + 185, cy + 205, 130, 76, "#1f4e73", "傳送塔", false);
 
-  // Central Silver Knight Statue Fountain (with animated water ripples!)
-  var fPulse = 1 + Math.sin(t * 3.2) * 0.05;
-  ctx.fillStyle = "rgba(0,0,0,0.42)";
-  ctx.beginPath(); ctx.ellipse(cx + 8, cy + 10, 52, 30, 0, 0, Math.PI * 2); ctx.fill();
-  var fg = ctx.createRadialGradient(cx, cy, 8, cx, cy, 74 * fPulse);
-  fg.addColorStop(0, "rgba(155,235,255,0.72)"); fg.addColorStop(0.55, "rgba(56,160,232,0.38)"); fg.addColorStop(1, "rgba(30,80,140,0)");
-  ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(cx, cy, 74 * fPulse, 0, Math.PI * 2); ctx.fill();
-  // Stone fountain basin
-  ctx.fillStyle = "#8f8a82"; ctx.strokeStyle = "#3a3530"; ctx.lineWidth = 3.5;
-  ctx.beginPath(); ctx.ellipse(cx, cy, 46, 28, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = "rgba(72, 198, 245, 0.82)";
-  ctx.beginPath(); ctx.ellipse(cx, cy - 2, 38, 21, 0, 0, Math.PI * 2); ctx.fill();
-  // Animated concentric water ripples
-  var rip = (t * 0.7) % 1;
-  ctx.strokeStyle = "rgba(225, 250, 255, " + (0.75 * (1 - rip)).toFixed(2) + ")";
-  ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.ellipse(cx, cy - 2, 10 + rip * 26, 5 + rip * 14, 0, 0, Math.PI * 2); ctx.stroke();
-  // Silver Knight Statue Pedestal & Armored Knight Figure in center
-  ctx.fillStyle = "#cbd5e1"; ctx.strokeStyle = "#334155"; ctx.lineWidth = 2;
-  ctx.fillRect(cx - 11, cy - 22, 22, 20); ctx.strokeRect(cx - 11, cy - 22, 22, 20);
-  ctx.fillStyle = "#e2e8f0";
-  ctx.beginPath(); ctx.arc(cx, cy - 38, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillRect(cx - 8, cy - 31, 16, 15); ctx.strokeRect(cx - 8, cy - 31, 16, 15);
-  // Raised silver sword gleaming
-  ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(cx + 9, cy - 26); ctx.lineTo(cx + 15, cy - 54); ctx.stroke();
-  ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
-  ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
-  ctx.strokeText("⛲ 銀騎士雕像噴泉（安全區自動回滿）", cx, cy - 60);
-  ctx.fillStyle = "#e0f2fe";
-  ctx.fillText("⛲ 銀騎士雕像噴泉（安全區自動回滿）", cx, cy - 60);
+  // Props: notice board, merchant rugs/crates, warehouse chests
+  lm179NoticeBoard(ctx, 262, 262);
+  lm179Rug(ctx, 318, 330, 104, 44, "#7a2e2a");
+  lm179Crate(ctx, 330, 350, 0.9);
+  lm179Crate(ctx, 404, 346, 0.75);
+  lm179Barrel(ctx, 300, 352);
+  lm179Rug(ctx, 822, 332, 100, 42, "#2e4a6e");
+  lm179Chest(ctx, 905, 352, 1.0);
+  lm179Chest(ctx, 862, 362, 0.82);
+  lm179Crate(ctx, 318, 612, 0.85);
+  lm179Barrel(ctx, 350, 616);
+  lm179Chest(ctx, 905, 612, 0.9);
 
-  // 4 Interactive Silver Knight Town Facilities / NPCs
+  // Central rune cross obelisk fountain
+  lm179CrossFountain(ctx, cx, cy, t);
+
+  // 4 Interactive facilities / NPCs (2.5D figures + Lineage M function badges)
   var nearNpc = null;
+  var badgeKind = { shop: "bag", enchant: "sword", gacha: "scroll", portal: "portal" };
   for (var i = 0; i < G.villageNpcs.length; i++) {
     var vn = G.villageNpcs[i];
     var d = dist(p.x, p.y, vn.x, vn.y);
     if (d < 98) nearNpc = vn;
-    var gRad = ctx.createRadialGradient(vn.x, vn.y, 6, vn.x, vn.y, 58);
-    gRad.addColorStop(0, vn.col + "55"); gRad.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = gRad; ctx.beginPath(); ctx.arc(vn.x, vn.y, 58, 0, Math.PI * 2); ctx.fill();
-
-    ctx.strokeStyle = vn.col; ctx.lineWidth = d < 98 ? 3.5 : 2.2;
-    ctx.beginPath(); ctx.ellipse(vn.x, vn.y + 12, 34, 15, 0, 0, Math.PI * 2); ctx.stroke();
-
-    ctx.font = "34px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText(vn.icon, vn.x, vn.y + 4);
-    ctx.font = "bold 13.5px sans-serif"; ctx.strokeStyle = "#000"; ctx.lineWidth = 3.5;
-    ctx.strokeText(vn.name, vn.x, vn.y - 34); ctx.fillStyle = vn.col; ctx.fillText(vn.name, vn.x, vn.y - 34);
-    ctx.font = "11px sans-serif"; ctx.strokeText(vn.sub, vn.x, vn.y - 18); ctx.fillStyle = "#f1ece0"; ctx.fillText(vn.sub, vn.x, vn.y - 18);
+    if (d < 98) {
+      ctx.save(); ctx.strokeStyle = "rgba(255,226,140,0.9)"; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.ellipse(vn.x, vn.y + 14, 30, 12, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+    lm179NpcFigure(ctx, vn, t);
+    ctx.textAlign = "center";
+    ctx.font = "bold 13px sans-serif"; ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(0,0,0,0.85)";
+    ctx.strokeText(vn.name, vn.x, vn.y - 66); ctx.fillStyle = "#fff4d6"; ctx.fillText(vn.name, vn.x, vn.y - 66);
+    ctx.font = "10.5px sans-serif"; ctx.lineWidth = 3;
+    ctx.strokeText(vn.sub, vn.x, vn.y - 53); ctx.fillStyle = "#f3e6c4"; ctx.fillText(vn.sub, vn.x, vn.y - 53);
+    lm179NpcBadge(ctx, vn.x, vn.y - 94, badgeKind[vn.id] || "Q");
   }
 
-  // 2 Patrolling Silver Knight Town Guards
+  // Patrolling town guards
   if (G.villageTownGuards) {
     for (var tgi = 0; tgi < G.villageTownGuards.length; tgi++) {
       var tg = G.villageTownGuards[tgi];
@@ -7207,31 +7698,34 @@ function renderVillage(vw, vh) {
       drawSpriteEntity(ctx, "guard_giran", tg.x, tg.y, 76, tg.faceLeft, {
         moving: Math.abs(gvx) > 0.15,
         walkAnim: t * 5 + tg.phase,
-        glowColor: "#93c5fd",
-        glowBlur: 8,
         friendly: true
       });
       ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
-      ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.lineWidth = 3;
       ctx.strokeText("🛡️ 銀騎士衛兵", tg.x, tg.y - 68);
-      ctx.fillStyle = "#bae6fd";
+      ctx.fillStyle = "#eaf4ff";
       ctx.fillText("🛡️ 銀騎士衛兵", tg.x, tg.y - 68);
     }
   }
 
-  // 4 Warm Flickering Streetlamp Braziers
+  // Streetlamp braziers
   var vBraziers = [[255, 225], [985, 225], [255, 635], [985, 635]];
   for (var vbi = 0; vbi < vBraziers.length; vbi++) {
     drawBrazier(ctx, { x: vBraziers[vbi][0], y: vBraziers[vbi][1], phase: vbi * 1.4 });
   }
 
-  // Draw Summons, Castle Lord Guards, and Hero
   if (G.summons) { for (var svi = 0; svi < G.summons.length; svi++) if (G.summons[svi].hp > 0) drawSummon(ctx, G.summons[svi]); }
   if (G.guards)  { for (var gvi = 0; gvi < G.guards.length; gvi++)  if (G.guards[gvi].hp > 0)  drawGuard(ctx, G.guards[gvi]); }
   drawHeroSprite(ctx, p, p.x, p.y);
   ctx.restore();
 
-  // Context prompt if near an NPC
+  // warm sunlit vignette across the plaza (screen space)
+  var vg = ctx.createRadialGradient(vw * 0.42, vh * 0.38, Math.min(vw, vh) * 0.35, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.78);
+  vg.addColorStop(0, "rgba(255,236,190,0.05)");
+  vg.addColorStop(0.7, "rgba(120,84,40,0.04)");
+  vg.addColorStop(1, "rgba(62,42,20,0.30)");
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, vw, vh);
+
   var cp = document.getElementById("contextPrompt");
   if (cp) {
     if (nearNpc) {
@@ -7571,7 +8065,7 @@ function renderGame() {
       if (su3.hp > 0) ents.push({ kind: "summon", y: su3.y, obj: su3 });
     }
   }
-  // v1.78c: guards were nested inside the summons loop, so with 0 summons (non-mage) they were never drawn on hunting maps / sieges
+  // v1.79c: guards were nested inside the summons loop, so with 0 summons (non-mage) they were never drawn on hunting maps / sieges
   if (G.guards) { for (var gui = 0; gui < G.guards.length; gui++) if (G.guards[gui].hp > 0 && isFinite(G.guards[gui].x) && isFinite(G.guards[gui].y)) ents.push({ kind: "guard", y: G.guards[gui].y, obj: G.guards[gui] }); }
   if (G.siege && G.siege.mode === "defense" && G.siege.defenseTower && G.siege.defenseTower.hp > 0) {
     ents.push({ kind: "defense_tower", y: G.siege.defenseTower.y, obj: G.siege.defenseTower });
@@ -7943,7 +8437,7 @@ function renderMinimap() {
 }
 
 
-/* ========== v1.78c: 🏰 城堡內殿 (CASTLE INNER HALL) — Castle Lord safe-zone throne room ========== */
+/* ========== v1.79c: 🏰 城堡內殿 (CASTLE INNER HALL) — Castle Lord safe-zone throne room ========== */
 var INNER_HALL_TAX_CD = 600; // seconds between tax collections
 var INNER_HALL_SALUTES = ["「恭迎城主駕臨！」", "「誓死效忠城主！」", "「內殿戒備森嚴！」"];
 function ownedCastleGuardKeys(p) {
@@ -8267,7 +8761,7 @@ function renderInnerHall(vw, vh) {
     }
   }
 
-  // v1.78c: virtual clan allies hanging out in the inner hall
+  // v1.79c: virtual clan allies hanging out in the inner hall
   drawInnerHallAllies(ctx);
   // Followers & hero
   if (G.summons) { for (var svi = 0; svi < G.summons.length; svi++) if (G.summons[svi].hp > 0) drawSummon(ctx, G.summons[svi]); }
@@ -8370,7 +8864,7 @@ if (!window.__innerHallTicker) {
   }, 300);
 }
 
-/* ========== v1.78c: CLASSIC LINEAGE MONSTER LOOKS (procedural silhouettes) ========== */
+/* ========== v1.79c: CLASSIC LINEAGE MONSTER LOOKS (procedural silhouettes) ========== */
 function _lkOutline(c) { c.lineWidth = 2; c.strokeStyle = "rgba(8,6,10,0.85)"; c.stroke(); }
 function drawClassicLook(c, e, isBossLook) {
   var look = e.look;
@@ -8799,7 +9293,7 @@ function drawClassicLook(c, e, isBossLook) {
   return true;
 }
 
-/* ========== v1.78c: VIRTUAL CLAN ALLIES (虛擬盟友) — 城堡內殿 & 攻城／守城 ========== */
+/* ========== v1.79c: VIRTUAL CLAN ALLIES (虛擬盟友) — 城堡內殿 & 攻城／守城 ========== */
 var CLAN_ALLY_NAMES = ["苗栗小五郎", "軟今天", "烤秋琴", "咖哩涼", "夏夕夏景", "靈刀武西郎", "火雞味鍋巴", "含笑半步癲", "奪命香雞腿", "一賣裝專用", "V掛網機V", "我要打十個", "謝謝你9527", "可是瑞凡", "常威打來福", "老爺我還要"];
 var INNER_HALL_ALLY_LINES = ["「城主好！」", "「今天幾點打架？」", "「內殿發水喔～」", "「剛剛在龍6被思克巴圍毆差點飛」", "「海底打蟹怪順便找卡司特王」", "「守城我一定到！」", "「城主裝備太帥了吧」", "「火龍窟的不死鳥掉寶超讚」", "「等等一起去古魯丁找卡司特王！」"];
 var SIEGE_ALLY_LINES = ["「保護城主！」", "「敵盟衝過來了，集火！」", "「紅水喝起來別倒！」", "「守住王座！」", "「這座城是我們的！」", "「兄弟們頂住！」"];
