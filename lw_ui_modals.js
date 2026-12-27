@@ -2,7 +2,7 @@ var SLOT_KEYS = ["weapon", "helm", "armor", "amulet", "ring", "boots"];
 var SLOT_ICONS = { weapon: "⚔️", helm: "🪖", armor: "🛡️", amulet: "📿", ring: "💍", boots: "🥾" };
 var SLOT_LABELS = { weapon: "武器", helm: "頭盔", armor: "盔甲", amulet: "項鍊", ring: "戒指", boots: "長靴" };
 
-/* ========== v1.81c: CLASSIC LINEAGE CHARACTER CREATION (4 CLASSES + ID + 6 STATS) ========== */
+/* ========== v1.82c: CLASSIC LINEAGE CHARACTER CREATION (4 CLASSES + ID + 6 STATS) ========== */
 var CREATE_BONUS_TOTAL = 10;
 function ensureCharCreateState() {
   if (!G.charCreate) {
@@ -209,7 +209,7 @@ function continueSavedGame() {
   p.attrPts = save.attrPts || 0; p.attrs = save.attrs || p.attrs;
   if (typeof normalizePlayerAttrs === "function") normalizePlayerAttrs(p);
   p.gold = save.gold || 0; p.tickets = (save.tickets !== undefined ? save.tickets : 5);
-  // v1.81c: restore EXP boost (real-time countdown continues while offline)
+  // v1.82c: restore EXP boost (real-time countdown continues while offline)
   p.expBoostBag = { 20: 0, 50: 0, 80: 0 };
   if (save.expBoostBag) { p.expBoostBag[20] = save.expBoostBag[20] || 0; p.expBoostBag[50] = save.expBoostBag[50] || 0; p.expBoostBag[80] = save.expBoostBag[80] || 0; }
   p.expBuffPct = 0; p.expBuffEndsAt = 0; p._expBuffWasActive = false;
@@ -413,13 +413,13 @@ function closeAllModals() {
     var el = document.getElementById(ids[i]);
     if (el) { el.classList.remove("open"); el.style.display = ""; }
   }
-  // v1.81c: also close ANY other modal overlay (incl. dynamically created ones) so none can stay stuck open
+  // v1.82c: also close ANY other modal overlay (incl. dynamically created ones) so none can stay stuck open
   var all = document.querySelectorAll(".lw-modal.open");
   for (var j = 0; j < all.length; j++) { all[j].classList.remove("open"); all[j].style.display = ""; }
   if (G.mode === "modal") G.mode = "play";
 }
 
-/* v1.81c: called by every map transition — guarantees no modal / prompt remains open after teleporting */
+/* v1.82c: called by every map transition — guarantees no modal / prompt remains open after teleporting */
 function closeModalsForTransition() {
   closeAllModals();
   if (G.mode === "modal") G.mode = "play";
@@ -471,7 +471,7 @@ function sellJunkAndOffClass() {
   for (var i = 0; i < p.bag.length; i++) {
     var it = p.bag[i];
     normalizeItemClass(it);
-    if (typeof isSummonControlRingItem === "function" && isSummonControlRingItem(it)) { keep.push(it); continue; } // v1.81c: 一鍵賣裝 永不賣出召喚控制戒指
+    if (typeof isSummonControlRingItem === "function" && isSummonControlRingItem(it)) { keep.push(it); continue; } // v1.82c: 一鍵賣裝 永不賣出召喚控制戒指
     var off = !canClassEquip(p.classId, it);
     var low = (it.rarity === "white" || it.rarity === "green") && !(it.enhance > 0);
     if (off || low) { sold++; gold += it.value; if (off) offN++; }
@@ -493,7 +493,7 @@ function sellOffClassOnly() {
   for (var i = 0; i < p.bag.length; i++) {
     var it = p.bag[i];
     normalizeItemClass(it);
-    if (typeof isSummonControlRingItem === "function" && isSummonControlRingItem(it)) { keep.push(it); continue; } // v1.81c
+    if (typeof isSummonControlRingItem === "function" && isSummonControlRingItem(it)) { keep.push(it); continue; } // v1.82c
     if (!canClassEquip(p.classId, it)) { sold++; gold += it.value; }
     else keep.push(it);
   }
@@ -689,7 +689,7 @@ function renderInventoryModal() {
         t.appendChild(mkEl("div", "bag-cls k-" + itemClassKey(it), classTagShort(it)));
         t.onclick = function() {
           G.selectedInvSource = "bag"; G.selectedInvId = it.id; renderInventoryModal();
-          // v1.81c: tapping 召喚控制戒指 in the bag — stays in bag, shows it is already active
+          // v1.82c: tapping 召喚控制戒指 in the bag — stays in bag, shows it is already active
           if (typeof isSummonControlRingItem === "function" && isSummonControlRingItem(it)) {
             showToast(p.classId === "mage" ? "💍 召喚控制戒指已在背包內生效（免裝備）！可直接點擊召喚列召喚獨眼巨人／幻象眼球／死亡騎士" : "💍 召喚控制戒指放在道具內即生效（免裝備）");
           }
@@ -1126,7 +1126,7 @@ function renderShopModal() {
   document.getElementById("shopGoldLabel").textContent = "持有天幣：🪙 " + p.gold + "   |   🎫 抽獎券：" + p.tickets;
   var list = document.getElementById("shopList");
   clearEl(list);
-  // v1.81c: Mall EXP boost treasures (top block)
+  // v1.82c: Mall EXP boost treasures (top block)
   if (typeof renderExpBoostShopSection === "function") renderExpBoostShopSection(list, p);
   var goods = [
     { name: "🧪 治療紅水 x5", desc: "恢復 50% 血量與 22% 魔力", price: 120, buy: function() { p.potions += 5; } },
@@ -1213,7 +1213,7 @@ function renderShopModal() {
   }
   // Show equipment section (with class badges) at the top of the merchant list
   for (var rn = _equipNodes.length - 1; rn >= 0; rn--) list.insertBefore(_equipNodes[rn], list.firstChild);
-  // v1.81c: keep 商城寶物（經驗加成） pinned at the very top of the shop
+  // v1.82c: keep 商城寶物（經驗加成） pinned at the very top of the shop
   var _expSec = document.getElementById("expBoostShopSection");
   if (_expSec) {
     var _expSep = _expSec.nextElementSibling;
@@ -1473,7 +1473,7 @@ function openPortalModal() {
   var grid = document.getElementById("portalGrid");
   if (!grid) return;
   while (grid.firstChild) grid.removeChild(grid.firstChild);
-  // v1.81c: 城堡內殿 entry (castle lords only)
+  // v1.82c: 城堡內殿 entry (castle lords only)
   if (G.player && typeof isCastleLordPlayer === "function" && isCastleLordPlayer(G.player)) {
     var ihCard = mkEl("button", "portal-card inner-hall-card");
     ihCard.id = "btnPortalInnerHall";
@@ -1571,6 +1571,32 @@ function openPortalModal() {
   }
   grid.appendChild(rb2Row);
 
+  // v1.82c: dedicated high-level leveling maps (no level lock — recommended level shown)
+  grid.appendChild(mkEl("div", "portal-sec-title hl-sec-title", "🏆 高階衝等地圖（LV 50–70 ／ LV 71–99）"));
+  var hlRow = mkEl("div", "portal-row");
+  var hlMapIds = ["ivory_tower_8f", "toi_10f"];
+  for (var hi = 0; hi < hlMapIds.length; hi++) {
+    (function(mid) {
+      var m = WORLD_MAPS[mid];
+      var card = mkEl("button", "portal-card biome-" + mid);
+      card.type = "button";
+      card.id = "btnPortal_" + mid;
+      card.setAttribute("data-map-id", mid);
+      card.appendChild(mkEl("div", "pf-title", m.icon + " " + m.name + "（" + m.recLvLabel + "）"));
+      var names = [];
+      for (var ni = 0; ni < m.monsters.length; ni++) names.push(m.monsters[ni].name);
+      card.appendChild(mkEl("div", "pf-sub", "☠ 首領：" + m.boss.name + "　•　建議 " + m.recLvLabel + (mid === "toi_10f" ? "（轉生前終極衝等聖地）" : "")));
+      card.appendChild(mkEl("div", "pf-sub", "👾 " + names.join("、")));
+      card.onclick = function() { if (Date.now() - portalOpenedAt < 450) return;
+        closeAllModals();
+        G.mode = "play";
+        enterMap(mid);
+      };
+      hlRow.appendChild(card);
+    })(hlMapIds[hi]);
+  }
+  grid.appendChild(hlRow);
+
   grid.appendChild(mkEl("div", "portal-sec-title", "🌍 經典特色地圖（全新地貌與專屬首領）"));
   var bioRow = mkEl("div", "portal-row");
   var biomeIds = ["gludio", "elven_forest", "dragon_valley", "dragon_valley_6", "eva_sea"];
@@ -1667,7 +1693,7 @@ function openSiegeSelectModal() {
   if (!grid || !G.player) return;
   clearEl(grid);
   var p = G.player;
-  // v1.81c: 城堡內殿 entry in the siege/castle modal (castle lords only)
+  // v1.82c: 城堡內殿 entry in the siege/castle modal (castle lords only)
   if (typeof isCastleLordPlayer === "function" && isCastleLordPlayer(p)) {
     var ihBtn = mkEl("button", "btn-primary inner-hall-entry-btn", "🏰 進入城堡內殿（管家・列隊士兵・總管領守衛出征）");
     ihBtn.id = "btnSiegeInnerHall";
@@ -1968,7 +1994,7 @@ window.openRebirthModal = openRebirthModal;
 })();
 
 
-/* ========== v1.81c: MALL EXP BOOST SHOP SECTION & BAG CONSUMABLES ========== */
+/* ========== v1.82c: MALL EXP BOOST SHOP SECTION & BAG CONSUMABLES ========== */
 function renderExpBoostShopSection(list, p) {
   var sec = mkEl("div", "exp-shop-section");
   sec.id = "expBoostShopSection";
@@ -2035,7 +2061,7 @@ function appendExpBoostBagTiles(bagGrid, p) {
   return n;
 }
 
-/* ========== v1.81c: LINEAGE M DARK-GOLD HUD BUFF ROW & BAG FOOTER ========== */
+/* ========== v1.82c: LINEAGE M DARK-GOLD HUD BUFF ROW & BAG FOOTER ========== */
 function lm179FmtShort(sec) {
   sec = Math.max(0, Math.ceil(sec));
   var m = Math.floor(sec / 60), s = sec % 60;
