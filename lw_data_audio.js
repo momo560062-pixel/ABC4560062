@@ -835,6 +835,39 @@ var WORLD_MAPS = {
       { id: "archer",   name: "塔頂死神", hp: 640, atk: 114, spd: 124, radius: 19, ranged: true, projColor: "#fde047", xp: 650, gold: 760 }
     ],
     boss: { name: "🔮 魔幻塔主・傲慢死神", title: "魔幻塔頂端死神", color: "#e879f9", hp: 23500, atk: 175, spd: 142, radius: 46, style: "king" }
+  },
+  ivory_tower_8f: {
+    id: "ivory_tower_8f", num: 17, cacheKey: "biome_ivory8", biome: "ivory_tower_8f",
+    icon: "🗿", name: "象牙塔 8 樓", subtitle: "LV 50–70", recLv: 50, recLvLabel: "LV 50–70", floorMult: 3.6,
+    xpRefLv: 50, xpPerKillFrac: 0.04,
+    floorA: "#3b2a5c", floorB: "#2e2049", wallTop: "#5b3f86", wallFace: "#1a1030", accent: "#e9c46a",
+    torchColor: "arcane", ambient: "arcane_embers",
+    monsters: [
+      { id: "zombie",   name: "鋼鐵高侖",   look: "steelgolem",   hp: 460, atk: 64, spd: 84,  radius: 23, ranged: false, color: "#94a3b8", xp: 980,  gold: 1150 },
+      { id: "skeleton", name: "活鎧甲",     look: "livingarmor",  hp: 400, atk: 68, spd: 112, radius: 19, ranged: false, color: "#cbd5e1", xp: 1020, gold: 1200 },
+      { id: "cultist",  name: "暗黑法師",   look: "darkmage",     hp: 350, atk: 76, spd: 98,  radius: 18, ranged: true, projColor: "#a855f7", atkStyle: "shadow", xp: 1080, gold: 1260 },
+      { id: "cultist",  name: "火焰之影",   look: "flameshadow",  hp: 370, atk: 74, spd: 120, radius: 18, ranged: true, projColor: "#fb923c", xp: 1100, gold: 1280 },
+      { id: "skeleton", name: "象牙塔惡魔", look: "ivorydemon",   hp: 500, atk: 80, spd: 114, radius: 21, ranged: false, color: "#7c3aed", xp: 1200, gold: 1400 },
+      { id: "archer",   name: "死亡之眼",   look: "deatheye",     hp: 360, atk: 82, spd: 104, radius: 18, ranged: true, projColor: "#f43f5e", atkStyle: "beam", xp: 1160, gold: 1340 }
+    ],
+    boss: { name: "🔥 炎魔・巴洛克", title: "象牙塔 8 樓炎魔領主", look: "barlog", color: "#f97316", hp: 12800, atk: 118, spd: 132, radius: 46, style: "diablo", gold: 24000 }
+  },
+  toi_10f: {
+    id: "toi_10f", num: 18, cacheKey: "biome_toi10", biome: "toi_10f",
+    icon: "⚔️", name: "傲慢之塔 10 樓", subtitle: "LV 71–99", recLv: 71, recLvLabel: "LV 71–99", floorMult: 4.4,
+    xpRefLv: 71, xpPerKillFrac: 0.045,
+    floorA: "#1c1a22", floorB: "#141218", wallTop: "#3a3140", wallFace: "#0a080c", accent: "#f5c542",
+    torchColor: "fire", ambient: "golden_ash",
+    monsters: [
+      { id: "skeleton", name: "吸血鬼",         look: "vampire",       hp: 560, atk: 90,  spd: 126, radius: 18, ranged: false, color: "#9f1239", xp: 9800,  gold: 4200 },
+      { id: "zombie",   name: "殭屍王",         look: "zombieking",    hp: 780, atk: 94,  spd: 90,  radius: 23, ranged: false, color: "#4d7c0f", xp: 10400, gold: 4600 },
+      { id: "zombie",   name: "木乃伊王",       look: "mummyking",     hp: 720, atk: 92,  spd: 96,  radius: 21, ranged: false, color: "#d6c28a", xp: 10200, gold: 4500 },
+      { id: "archer",   name: "梅杜莎",         look: "medusa",        hp: 560, atk: 100, spd: 108, radius: 19, ranged: true, projColor: "#a3e635", xp: 10800, gold: 4800 },
+      { id: "skeleton", name: "黑豹騎士",       look: "pantherknight", hp: 660, atk: 102, spd: 130, radius: 20, ranged: false, color: "#1f1f2e", xp: 11200, gold: 5000 },
+      { id: "cultist",  name: "潔尼斯女王分身", look: "zenith",        hp: 840, atk: 110, spd: 106, radius: 21, ranged: true, projColor: "#f0abfc", atkStyle: "shadow", xp: 12400, gold: 5600 },
+      { id: "skeleton", name: "烏格奴斯近衛",   look: "ugnusguard",    hp: 800, atk: 108, spd: 116, radius: 21, ranged: false, color: "#b91c1c", xp: 12000, gold: 5400 }
+    ],
+    boss: { name: "👑 傲慢之王・烏格奴斯", title: "傲慢之塔最高支配者", look: "ugnus", color: "#f5c542", hp: 28000, atk: 168, spd: 138, radius: 48, style: "king", gold: 120000 }
   }
 };
 
@@ -1345,6 +1378,7 @@ function createSummonControlRing() {
     allowedClasses: ["knight", "elf", "mage", "royal"],
     specialDesc: "💍 放在道具內即生效（免裝備），法師可直接召喚獨眼巨人／幻象眼球／死亡騎士；召喚獸攻血 +35%！",
     stats: { def: 8, hp: 90, int: 10, atk: 12, crit: 5 },
+    value: 50000,
     score: 215
   };
 }
