@@ -216,7 +216,7 @@ var TexGen = (function() {
         }
         g.fillStyle = "rgba(168, 85, 247, 0.10)"; g.fillRect(0, 0, size, size);
       } else if (cfg.biome === "eva_sea") {
-        // v1.79c: deep blue-green seabed + sand ripples, coral specks & bubbles
+        // v1.80c: deep blue-green seabed + sand ripples, coral specks & bubbles
         g.fillStyle = "rgba(13, 148, 136, 0.20)"; g.fillRect(0, 0, size, size);
         g.strokeStyle = "rgba(94, 234, 212, 0.30)"; g.lineWidth = 1.3;
         for (var sw = 0; sw < 3; sw++) {
@@ -233,7 +233,7 @@ var TexGen = (function() {
         g.beginPath(); g.arc(20 + v * 5, 14, 2.4, 0, Math.PI * 2); g.stroke();
         g.beginPath(); g.arc(30 + v * 3, 8, 1.6, 0, Math.PI * 2); g.stroke();
       } else if (cfg.biome === "dragon_valley_6") {
-        // v1.79c: dark violet dragon-lair stone with bone fragments
+        // v1.80c: dark violet dragon-lair stone with bone fragments
         g.fillStyle = "rgba(88, 28, 135, 0.16)"; g.fillRect(0, 0, size, size);
         g.strokeStyle = "rgba(244, 114, 182, 0.28)"; g.lineWidth = 1.2;
         if (v === 0 || v === 2) { g.beginPath(); g.moveTo(4, 8); g.lineTo(20, 26); g.lineTo(14, 44); g.stroke(); }
@@ -255,7 +255,7 @@ var TexGen = (function() {
       } else {
         g.fillStyle = "rgba(28,36,64,0.07)"; g.fillRect(0, 0, size, size);
       }
-      // v1.79c: richer surface grain + subtle directional light so floors read as crafted stone/earth/seabed
+      // v1.80c: richer surface grain + subtle directional light so floors read as crafted stone/earth/seabed
       (function() {
         var gr = artRand(5000 + cfg.num * 41 + v * 17);
         for (var gk = 0; gk < 46; gk++) {
@@ -521,7 +521,7 @@ function normalizePlayerAttrs(p) {
   var bs = cls.baseStats || { str: 12, con: 12, int: 10, dex: 12, wis: 10, cha: 10 };
   if (!p.attrs) p.attrs = { str: bs.str, con: bs.con, int: bs.int, dex: bs.dex, wis: bs.wis, cha: bs.cha };
   if (typeof p.attrs.str !== "number") p.attrs.str = bs.str;
-  // v1.79c: 體質 CON — older saves have no attrs.con; fill with the class base CON
+  // v1.80c: 體質 CON — older saves have no attrs.con; fill with the class base CON
   if (typeof p.attrs.con !== "number" || !isFinite(p.attrs.con) || p.attrs.con <= 0) p.attrs.con = (typeof bs.con === "number" ? bs.con : 12);
   if (typeof p.attrs.int !== "number") p.attrs.int = bs.int;
   if (typeof p.attrs.dex !== "number") p.attrs.dex = bs.dex;
@@ -1057,7 +1057,7 @@ function drawHeroSprite(c, p, x, y) {
     c.restore();
   }
 
-  // Custom Player ID Nameplate (v1.79c)
+  // Custom Player ID Nameplate (v1.80c)
   {
     c.save();
     var pNameTxt = (p.classId === "royal" ? "👑 " : "") + playerDisplayName(p);
@@ -1451,7 +1451,7 @@ function createNewPlayer(classId, customName, customAttrs) {
   return p;
 }
 
-/* v1.79c: 體質 CON — natural HP regen per second = 0.6 + CON * 0.12 */
+/* v1.80c: 體質 CON — natural HP regen per second = 0.6 + CON * 0.12 */
 function hpRegenPerSec(p) {
   var con = (p && p.attrs && typeof p.attrs.con === "number" && isFinite(p.attrs.con)) ? p.attrs.con : 12;
   return 0.6 + con * 0.12;
@@ -1477,7 +1477,7 @@ function recalcPlayerStats(p, fillVitals) {
       : (cls.id === "royal" ? (p.attrs.str * 0.72 + p.attrs.cha * 0.45) : p.attrs.int));
   var royalAuraMult = (p.royalAuraTimer > 0) ? 1.24 : 1.0;
   var siegeRoyalBonus = (cls.id === "royal" && G.floor && (G.floor.isCastleSiege || G.floor.isCastleDefense)) ? 1.15 : 1.0;
-  // v1.79c: 體質 CON — each point above the class base CON grants +28 Max HP (base HP unchanged)
+  // v1.80c: 體質 CON — each point above the class base CON grants +28 Max HP (base HP unchanged)
   var conBaseV = (cls.baseStats && typeof cls.baseStats.con === "number") ? cls.baseStats.con : 12;
   var conV = (typeof p.attrs.con === "number" && isFinite(p.attrs.con)) ? p.attrs.con : conBaseV;
   var conHpBonus = Math.max(0, conV - conBaseV) * 28;
@@ -1501,7 +1501,7 @@ function recalcPlayerStats(p, fillVitals) {
   if (typeof syncSummonHud === "function") syncSummonHud();
 }
 
-/* ========== v1.79c: MALL EXP BOOST TREASURES (10 MIN +20% / +50% / +80%) ========== */
+/* ========== v1.80c: MALL EXP BOOST TREASURES (10 MIN +20% / +50% / +80%) ========== */
 var EXP_BOOST_ITEMS = [
   { pct: 20, key: "expBoost20", icon: "🧪", name: "🧪 經驗藥水 (20%)", short: "經驗藥水", price: 8000, desc: "經驗值 +20%，持續 10 分鐘" },
   { pct: 50, key: "expBoost50", icon: "✨", name: "✨ 強化經驗符石 (50%)", short: "強化經驗符石", price: 25000, desc: "經驗值 +50%，持續 10 分鐘" },
@@ -1729,7 +1729,7 @@ function generateBiomeDungeon(mapId) {
   return base;
 }
 
-/* v1.79c: guarantee every monster type of a biome appears at least once (replace a duplicate normal mob) */
+/* v1.80c: guarantee every monster type of a biome appears at least once (replace a duplicate normal mob) */
 function ensureMapMonsterRoster(base, mCfg) {
   if (!base || !mCfg || !mCfg.monsters) return;
   var fm = mCfg.floorMult || 1.6;
@@ -1761,6 +1761,7 @@ function ensureMapMonsterRoster(base, mCfg) {
 }
 
 function enterMap(mapId) {
+  if (typeof closeModalsForTransition === "function") closeModalsForTransition(); // v1.80c
   if (mapId === "orc_siege") { enterOrcSiege(); return; }
   var mCfg = WORLD_MAPS[mapId];
   if (!mCfg) return false;
@@ -1848,6 +1849,7 @@ function generateTempleDungeon(tf) {
 }
 
 function enterTempleFloor(tf) {
+  if (typeof closeModalsForTransition === "function") closeModalsForTransition(); // v1.80c
   if (!G.player || (G.player.rebirth || 0) < 3) {
     showToast("🔒【天梯神殿 1–100 樓】需完成 3 轉（終極神界覺醒）才能進入！");
     return false;
@@ -2083,6 +2085,7 @@ function spawnSiegeReinforcements(castleId, count, yTile) {
 }
 
 function enterCastleSiege(castleId) {
+  if (typeof closeModalsForTransition === "function") closeModalsForTransition(); // v1.80c
   var cid = CASTLE_SIEGES[castleId] ? castleId : "orc_siege";
   var sc = CASTLE_SIEGES[cid];
   G.inVillage = false; G.inInnerHall = false;
@@ -2227,6 +2230,7 @@ function spawnDefenseInvader(waveNum, isBoss, idxInWave) {
 }
 
 function enterCastleDefense(castleId) {
+  if (typeof closeModalsForTransition === "function") closeModalsForTransition(); // v1.80c
   var cid = CASTLE_SIEGES[castleId] ? castleId : "orc_siege";
   var sc = CASTLE_SIEGES[cid];
   if (!G.player || !G.player.conqueredCastles || !G.player.conqueredCastles[cid]) {
@@ -2399,7 +2403,7 @@ function updateCastleDefense(dt) {
   if (!G.siege || G.siege.mode !== "defense" || G.siege.ended || !G.floor) return;
   var s = G.siege;
 
-  // Countdown 5:00 red timer (v1.79c: real elapsed wall-clock time)
+  // Countdown 5:00 red timer (v1.80c: real elapsed wall-clock time)
   if (!s.endsAt) s.endsAt = Date.now() + Math.max(0, s.timeLeft) * 1000;
   s.timeLeft = Math.max(0, (s.endsAt - Date.now()) / 1000);
   if (s.timeLeft <= 0) {
@@ -2812,6 +2816,7 @@ function drawSiegeStructure(c, e) {
 }
 
 function enterFloor(floorNum) {
+  if (typeof closeModalsForTransition === "function") closeModalsForTransition(); // v1.80c
   G.inVillage = false; G.inInnerHall = false;
   G.siege = null;
   if (AudioEngine.setBgmMode) AudioEngine.setBgmMode("normal");
@@ -3964,7 +3969,7 @@ function hasSummonControlRing(p) {
   return !!(r.isSummonControlRing || (r.name && r.name.indexOf("召喚控制戒指") !== -1));
 }
 
-/* v1.79c: 魅力 CHA 決定法師召喚物上限：<14 → 2，14–19 → 3，20–25 → 4，≥26 → 5 */
+/* v1.80c: 魅力 CHA 決定法師召喚物上限：<14 → 2，14–19 → 3，20–25 → 4，≥26 → 5 */
 function getMaxSummons(p) {
   if (!p || p.classId !== "mage") return 0;
   var cha = (p.attrs && typeof p.attrs.cha === "number" && isFinite(p.attrs.cha)) ? p.attrs.cha : 0;
@@ -3973,7 +3978,7 @@ function getMaxSummons(p) {
   if (cha >= 14) return 3;
   return 2;
 }
-/* v1.79c: 魅力 CHA 決定城主守衛上限：<16 → 3，16–21 → 4，22–27 → 5，≥28 → 6 */
+/* v1.80c: 魅力 CHA 決定城主守衛上限：<16 → 3，16–21 → 4，22–27 → 5，≥28 → 6 */
 function getMaxCastleGuards(p) {
   var cha = (p && p.attrs && typeof p.attrs.cha === "number" && isFinite(p.attrs.cha)) ? p.attrs.cha : 0;
   if (cha >= 28) return 6;
@@ -4240,7 +4245,7 @@ function drawSummon(c, s) {
 }
 
 
-/* ========== v1.79c: CASTLE LORD "SUMMON GUARD" HUD BUTTON (CHA-SCALED 3~6 GUARDS) ========== */
+/* ========== v1.80c: CASTLE LORD "SUMMON GUARD" HUD BUTTON (CHA-SCALED 3~6 GUARDS) ========== */
 var CASTLE_GUARD_MAX = 3;
 function guardFormationOffset(i) {
   var offs = [{ x: -54, y: 26 }, { x: 54, y: 26 }, { x: 0, y: 66 }, { x: -92, y: 58 }, { x: 92, y: 58 }, { x: -46, y: 104 }, { x: 46, y: 104 }];
@@ -4453,7 +4458,7 @@ function summonCastleGuards(guardKey, quiet) {
 }
 
 function drawGuardFallbackWarrior(c, g, gd) {
-  // v1.79c: rich vector warrior fallback — guards are never invisible even if the sprite is missing
+  // v1.80c: rich vector warrior fallback — guards are never invisible even if the sprite is missing
   var key = g.guardKey || "orc";
   var armor = key === "giran" ? "#2563eb" : (key === "heine" ? "#e2e8f0" : (key === "royal_guard" ? "#d4a017" : "#c2622a"));
   var trim = key === "heine" ? "#94a3b8" : "#fde047";
@@ -4538,7 +4543,7 @@ function ensureGuardsNearPlayer(quiet) {
   var p = G.player;
   if (!p) return;
   if ((!G.guards || !G.guards.length) && p.activeGuardType && CASTLE_GUARDS[p.activeGuardType]) {
-    if (isCastleLordPlayer(p)) return; // v1.79c: castle lord guards are summoned manually via 🛡️ 召守衛 button
+    if (isCastleLordPlayer(p)) return; // v1.80c: castle lord guards are summoned manually via 🛡️ 召守衛 button
     summonCastleGuards(p.activeGuardType, !!quiet);
     return;
   }
@@ -4724,7 +4729,7 @@ function checkRentalExpiry() {
   return { expiredCount: expired.length, minRemainingMs: minRem < Infinity ? minRem : null };
 }
 
-/* ========== v1.79c: REAL-TIME COUNTDOWN TICKER (defense / whale rental / EXP boost) ========== */
+/* ========== v1.80c: REAL-TIME COUNTDOWN TICKER (defense / whale rental / EXP boost) ========== */
 if (!window.__lwCountdownTicker) {
   window.__lwCountdownTicker = setInterval(function() {
     try {
@@ -5225,7 +5230,7 @@ function onEnemyKilled(e) {
     if (e.isBoss) spawnLoot(e.x + rand(-34, 34), e.y + rand(-34, 34), "item", generateItem(p.floorNum, "red", null, null, p.classId));
   }
 
-  // v1.79c: mini-bosses (卡司特王 / 不死鳥) drop rich bonus loot
+  // v1.80c: mini-bosses (卡司特王 / 不死鳥) drop rich bonus loot
   if (e.miniBoss && !e.isBoss) {
     spawnLoot(e.x - 26, e.y + 14, "item", generateItem(Math.max(p.floorNum, 4), Math.random() < 0.4 ? "purple" : "red", null, null, p.classId));
     spawnLoot(e.x + 26, e.y + 14, "scroll", Math.random() < 0.5 ? "blessWep" : "wepScroll");
@@ -6400,7 +6405,7 @@ function updateGame(dt) {
 
   for (var si = 0; si < 3; si++) p.skillCds[si] = Math.max(0, p.skillCds[si] - dt);
   p.mp = Math.min(p.maxMp, p.mp + (9.5 + (p.attrs.wis || 10) * 0.55 + (p.attrs.int || 10) * 0.15) * dt);
-  // v1.79c: 體質 CON natural HP regeneration (HP per second)
+  // v1.80c: 體質 CON natural HP regeneration (HP per second)
   if (p.hp > 0 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + hpRegenPerSec(p) * dt);
 
   // Auto-Potion (works both in manual & AUTO mode when enabled!)
@@ -6943,6 +6948,7 @@ function claimOrActQuest() {
 }
 
 function enterVillage() {
+  if (typeof closeModalsForTransition === "function") closeModalsForTransition(); // v1.80c
   if (!G.player) return;
   var p = G.player;
   G.hitstop = 0;
@@ -7058,7 +7064,7 @@ function drawMedievalHouse(c, x, y, w, h, roofCol, label, isForge) {
 }
 
 
-/* ========== v1.79c: LINEAGE M SUNLIT COBBLESTONE TOWN SQUARE (銀騎士村莊) ========== */
+/* ========== v1.80c: LINEAGE M SUNLIT COBBLESTONE TOWN SQUARE (銀騎士村莊) ========== */
 var LM179_COBBLE = null;
 function lm179Rand(seed) {
   var s = seed >>> 0;
@@ -7585,7 +7591,7 @@ function renderVillage(vw, vh) {
   var cx = 620, cy = 430;
   var t = G.time || 0;
 
-  // v1.79c: warm sunlit meadow surround
+  // v1.80c: warm sunlit meadow surround
   ctx.fillStyle = "#5d7f3a"; ctx.fillRect(0, 0, vw, vh);
   ctx.save(); ctx.translate(-ox, -oy);
 
@@ -8065,7 +8071,7 @@ function renderGame() {
       if (su3.hp > 0) ents.push({ kind: "summon", y: su3.y, obj: su3 });
     }
   }
-  // v1.79c: guards were nested inside the summons loop, so with 0 summons (non-mage) they were never drawn on hunting maps / sieges
+  // v1.80c: guards were nested inside the summons loop, so with 0 summons (non-mage) they were never drawn on hunting maps / sieges
   if (G.guards) { for (var gui = 0; gui < G.guards.length; gui++) if (G.guards[gui].hp > 0 && isFinite(G.guards[gui].x) && isFinite(G.guards[gui].y)) ents.push({ kind: "guard", y: G.guards[gui].y, obj: G.guards[gui] }); }
   if (G.siege && G.siege.mode === "defense" && G.siege.defenseTower && G.siege.defenseTower.hp > 0) {
     ents.push({ kind: "defense_tower", y: G.siege.defenseTower.y, obj: G.siege.defenseTower });
@@ -8437,7 +8443,7 @@ function renderMinimap() {
 }
 
 
-/* ========== v1.79c: 🏰 城堡內殿 (CASTLE INNER HALL) — Castle Lord safe-zone throne room ========== */
+/* ========== v1.80c: 🏰 城堡內殿 (CASTLE INNER HALL) — Castle Lord safe-zone throne room ========== */
 var INNER_HALL_TAX_CD = 600; // seconds between tax collections
 var INNER_HALL_SALUTES = ["「恭迎城主駕臨！」", "「誓死效忠城主！」", "「內殿戒備森嚴！」"];
 function ownedCastleGuardKeys(p) {
@@ -8455,6 +8461,7 @@ function innerHallHonorGuardKey(p) {
   return own[0] || "orc";
 }
 function enterInnerHall() {
+  if (typeof closeModalsForTransition === "function") closeModalsForTransition(); // v1.80c
   var p = G.player;
   if (!p) return;
   if (!isCastleLordPlayer(p)) { showToast("🔒 需先攻下城堡成為【城主】才能進入【🏰 城堡內殿】！"); return; }
@@ -8523,10 +8530,17 @@ function innerHallSortie(dest) {
   var p = G.player;
   if (!p) return;
   if (aliveCastleGuards().length === 0) musterInnerHallGuards(p._stewardPick || innerHallHonorGuardKey(p));
-  closeAllModals();
+  // v1.80c: close the Steward/Butler modal BEFORE teleporting (it used to stay stuck open)
+  if (typeof closeModalsForTransition === "function") closeModalsForTransition(); else closeAllModals();
   G.mode = "play";
+  G.inInnerHall = false;
+  if (typeof resetInputState === "function") resetInputState();
+  var _cpS = document.getElementById("contextPrompt");
+  if (_cpS) { _cpS.style.display = "none"; _cpS._innerHallNpc = null; }
   if (dest === "village") enterVillage();
   else enterMap(dest || "gludio");
+  G.mode = "play";
+  if (typeof closeAllModals === "function") closeAllModals();
   ensureGuardsNearPlayer(true);
   var n = aliveCastleGuards().length;
   showToast("⚔️ 城主率領 " + n + " 位城堡守衛出征！");
@@ -8550,6 +8564,15 @@ function claimInnerHallTax() {
   if (typeof renderInnerHallButlerModal === "function") renderInnerHallButlerModal();
 }
 
+function closeInnerHallModal() {
+  closeAllModals();
+  ["innerHallStewardModal", "innerHallButlerModal", "innerHallModal"].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) { el.classList.remove("open"); el.style.display = ""; }
+  });
+  G.mode = "play";
+  if (typeof resetInputState === "function") resetInputState();
+}
 function _ihModal(id, title) {
   var m = document.getElementById(id);
   if (!m) {
@@ -8561,7 +8584,9 @@ function _ihModal(id, title) {
     hdr.appendChild(mkEl("h2", "ih-title", title));
     var x = mkEl("button", "modal-close", "✕");
     x.type = "button";
-    x.onclick = function() { closeAllModals(); G.mode = "play"; };
+    x.onclick = function(ev) { if (ev) { ev.preventDefault(); ev.stopPropagation(); } closeInnerHallModal(); };
+    // v1.80c: tapping the dark backdrop also closes the Steward / Butler modal
+    m.addEventListener("click", function(ev) { if (ev.target === m) closeInnerHallModal(); });
     hdr.appendChild(x);
     card.appendChild(hdr);
     var body = mkEl("div", "ih-body");
@@ -8761,7 +8786,7 @@ function renderInnerHall(vw, vh) {
     }
   }
 
-  // v1.79c: virtual clan allies hanging out in the inner hall
+  // v1.80c: virtual clan allies hanging out in the inner hall
   drawInnerHallAllies(ctx);
   // Followers & hero
   if (G.summons) { for (var svi = 0; svi < G.summons.length; svi++) if (G.summons[svi].hp > 0) drawSummon(ctx, G.summons[svi]); }
@@ -8864,7 +8889,7 @@ if (!window.__innerHallTicker) {
   }, 300);
 }
 
-/* ========== v1.79c: CLASSIC LINEAGE MONSTER LOOKS (procedural silhouettes) ========== */
+/* ========== v1.80c: CLASSIC LINEAGE MONSTER LOOKS (procedural silhouettes) ========== */
 function _lkOutline(c) { c.lineWidth = 2; c.strokeStyle = "rgba(8,6,10,0.85)"; c.stroke(); }
 function drawClassicLook(c, e, isBossLook) {
   var look = e.look;
@@ -9293,7 +9318,7 @@ function drawClassicLook(c, e, isBossLook) {
   return true;
 }
 
-/* ========== v1.79c: VIRTUAL CLAN ALLIES (虛擬盟友) — 城堡內殿 & 攻城／守城 ========== */
+/* ========== v1.80c: VIRTUAL CLAN ALLIES (虛擬盟友) — 城堡內殿 & 攻城／守城 ========== */
 var CLAN_ALLY_NAMES = ["苗栗小五郎", "軟今天", "烤秋琴", "咖哩涼", "夏夕夏景", "靈刀武西郎", "火雞味鍋巴", "含笑半步癲", "奪命香雞腿", "一賣裝專用", "V掛網機V", "我要打十個", "謝謝你9527", "可是瑞凡", "常威打來福", "老爺我還要"];
 var INNER_HALL_ALLY_LINES = ["「城主好！」", "「今天幾點打架？」", "「內殿發水喔～」", "「剛剛在龍6被思克巴圍毆差點飛」", "「海底打蟹怪順便找卡司特王」", "「守城我一定到！」", "「城主裝備太帥了吧」", "「火龍窟的不死鳥掉寶超讚」", "「等等一起去古魯丁找卡司特王！」"];
 var SIEGE_ALLY_LINES = ["「保護城主！」", "「敵盟衝過來了，集火！」", "「紅水喝起來別倒！」", "「守住王座！」", "「這座城是我們的！」", "「兄弟們頂住！」"];
